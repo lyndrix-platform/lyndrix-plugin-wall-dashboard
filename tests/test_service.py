@@ -247,6 +247,49 @@ def test_saving_the_configuration_announces_it(db, fake_ctx, example_yaml):
     assert service.config.title == "Neues Haus"
 
 
+def test_open_stream_follows_a_configuration_change(db, fake_ctx, example_yaml):
+    # A tablet connected under one configuration must not keep filtering on its
+    # entities after a new one is saved (seen in production: only entities the
+    # old and the new configuration shared ever showed a state).
+    async def scenario():
+        service = await make_service(example_yaml, fake_ctx)
+        tablet = await service.open_stream(None, "tablet-x")
+        await service.wait_initial(tablet)
+        tablet.reset()
+        await service.save_config(example_yaml.replace("light.all_lights", "light.whole_house"), "alex")
+        marker = await events_until(tablet, "resync")
+        for _ in range(50):  # the demo backend delivers the new scope's first state soon after
+            if service.store.get("light.whole_house") is not None:
+                break
+            await asyncio.sleep(0.01)
+        snapshot = service.snapshot(tablet.entity_ids)
+        await service.close_stream(tablet)
+        await service.shutdown()
+        return service, tablet, marker, snapshot
+
+    service, tablet, marker, snapshot = asyncio.run(scenario())
+    assert marker is None
+    assert tablet.entity_ids == service.config.home_entities()
+    assert "light.whole_house" in tablet.entity_ids
+    assert "light.all_lights" not in tablet.entity_ids
+    assert "light.whole_house" in snapshot["entities"]
+
+
+def test_calendar_shows_an_appointment_from_two_calendars_once(db, fake_ctx, example_yaml):
+    async def scenario():
+        service = await make_service(example_yaml, fake_ctx)
+        twice = example_yaml.replace("entities: [calendar.family]", "entities: [calendar.family, calendar.second_copy]")
+        assert twice != example_yaml
+        await service.save_config(twice, "alex")
+        calendar = await service.calendar()
+        await service.shutdown()
+        return service, calendar
+
+    service, calendar = asyncio.run(scenario())
+    assert len(service.config.strip.calendar.entities) == 2
+    assert [event["summary"] for event in calendar["events"]] == ["Beispieltermin", "Ganztägig"]
+
+
 def test_stored_invalid_configuration_keeps_the_previous_one(db, fake_ctx, example_yaml):
     async def scenario():
         service = await make_service(example_yaml, fake_ctx)

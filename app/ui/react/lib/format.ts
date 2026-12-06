@@ -44,17 +44,24 @@ export const minutesSince = (epochSeconds: number | null, nowMs: number): number
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
-/** The left column of a calendar row: "19:30" today, "Mo 8:00" / "Di" later. */
-export function eventWhen(startIso: string, allDay: boolean, lang: string, todayLabel: string): string {
-  // A date without a time is local midnight, not UTC midnight.
-  const start = new Date(allDay ? `${startIso}T00:00:00` : startIso)
-  if (Number.isNaN(start.getTime())) return ''
-  const today = sameDay(start, new Date())
-  const time = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(start)
-  if (today) return allDay ? todayLabel : time
-  const day = new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(start).replace(/\.$/, '')
-  return allDay ? day : `${day} ${time}`
+/** Start of a calendar event as a local Date ("2026-12-08" is local midnight, not UTC). */
+export function eventStart(startIso: string, allDay: boolean): Date | null {
+  const start = new Date(allDay ? `${startIso.slice(0, 10)}T00:00:00` : startIso)
+  return Number.isNaN(start.getTime()) ? null : start
 }
+
+/** Calendar day heading: "today", "tomorrow" or "Montag, 8. Dez.". */
+export function dayHeading(day: Date, lang: string, labels: { today: string; tomorrow: string }, now = new Date()): string {
+  if (sameDay(day, now)) return labels.today
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  if (sameDay(day, tomorrow)) return labels.tomorrow
+  return new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'short' }).format(day)
+}
+
+export const clockTime = (date: Date, lang: string): string =>
+  new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(date)
+
+export const dayKey = (date: Date): string => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
 
 /** "HH:MM" window that may cross midnight. */
 export function inTimeWindow(start: string | undefined, end: string | undefined, now: Date): boolean {

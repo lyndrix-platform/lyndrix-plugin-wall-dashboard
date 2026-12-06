@@ -4,6 +4,7 @@ import asyncio
 import importlib
 import importlib.util
 import logging
+import re
 import sys
 import types
 
@@ -102,14 +103,15 @@ def test_installer_can_read_id_and_version_without_importing():
         if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str)
     }
     assert literals.get("id") == "lyndrix.plugin.wall_dashboard"
-    assert literals.get("version") == "0.1.0"
+    # The literal the installer records is the manifest's version, in x.y.z form.
+    assert re.fullmatch(r"\d+\.\d+\.\d+", literals.get("version", ""))
 
 
 def test_manifest_basics(entrypoint):
     assert entrypoint.manifest.id == entrypoint.PLUGIN_ID
     manifest = entrypoint.manifest
     assert manifest.id == "lyndrix.plugin.wall_dashboard"
-    assert manifest.version == "0.1.0"
+    assert re.fullmatch(r"\d+\.\d+\.\d+", manifest.version)
     assert manifest.placement == "any"
     assert manifest.react_ui is True
     assert manifest.auto_enable_on_install is False

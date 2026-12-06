@@ -1,12 +1,14 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import type { DashboardConfig, EntityRef, RoomConfig, SceneRef, SensorRef } from '../lib/api'
+import Wheel from '@uiw/react-color-wheel'
+import { type HsvaColor, rgbaToHsva } from '@uiw/color-convert'
+import type { DashboardConfig, EntityRef, EntityState, RoomConfig, SceneRef, SensorRef } from '../lib/api'
 import { canDo, runAction } from '../lib/actions'
 import { brightnessPct, isOn, isUnavailable, minutesSince, num } from '../lib/format'
 import { Icon } from '../lib/icons'
 import { Stream, serverNow, useBusy, useEntity, useTicking } from '../lib/store'
 
-// ─── Group brightness ─────────────────────────────────────────────────────────
+// ─── Light panel: brightness, white tone, colour ──────────────────────────────
 
 const TEMPERATURES: { kelvin: number; color: string; label: string }[] = [
   { kelvin: 2700, color: '#ffd9a0', label: 'light.warm' },
@@ -14,13 +16,42 @@ const TEMPERATURES: { kelvin: number; color: string; label: string }[] = [
   { kelvin: 6500, color: '#e6efff', label: 'light.cool' },
 ]
 
-function BrightnessPanel({ entity }: { entity: string }) {
-  const { t } = useTranslation('wall_dashboard')
+const PRESETS: { rgb: [number, number, number]; label: string }[] = [
+  { rgb: [255, 59, 48], label: 'light.colors.red' },
+  { rgb: [255, 149, 0], label: 'light.colors.orange' },
+  { rgb: [255, 214, 10], label: 'light.colors.yellow' },
+  { rgb: [52, 199, 89], label: 'light.colors.green' },
+  { rgb: [10, 132, 255], label: 'light.colors.blue' },
+  { rgb: [191, 90, 242], label: 'light.colors.purple' },
+]
+
+const COLOR_MODES = ['hs', 'rgb', 'rgbw', 'rgbww', 'xy']
+// Wait this long after the last wheel movement before the lamp is told.
+const WHEEL_COMMIT_MS = 350
+
+interface LightCaps { dim: boolean; temp: boolean; color: boolean }
+
+function lightCaps(state: EntityState | undefined): LightCaps {
+  const modes = Array.isArray(state?.a.supported_color_modes) ? (state!.a.supported_color_modes as unknown[]) : []
+  return {
+    dim: modes.some((mode) => mode !== 'onoff'),
+    temp: modes.includes('color_temp'),
+    color: modes.some((mode) => COLOR_MODES.includes(mode as string)),
+  }
+}
+
+/** The lamp's colour when it is in a colour mode, else null (white light). */
+function lampRgb(state: EntityState | undefined): [number, number, number] | null {
+  const rgb = state?.a.rgb_color
+  if (!isOn(state) || !COLOR_MODES.includes(state!.a.color_mode as string) || !Array.isArray(rgb) || rgb.length !== 3) return null
+  return rgb.map((value) => Math.max(0, Math.min(255, Number(value) || 0))) as [number, number, number]
+}
+
+function Dimmer({ entity, label, editable, fill }: { entity: string; label: string; editable: boolean; fill: string | null }) {
   const state = useEntity(entity)
   const busy = useBusy(entity)
   const dead = isUnavailable(state)
   const on = isOn(state)
-  const editable = !dead && canDo(entity, 'turn_on')
   const [drag, setDrag] = React.useState<number | null>(null)
   const track = React.useRef<HTMLDivElement>(null)
   const shown = drag ?? (on ? brightnessPct(state) ?? 100 : 0)
@@ -39,71 +70,195 @@ function BrightnessPanel({ entity }: { entity: string }) {
     event.preventDefault()
     commit(Math.min(100, Math.max(0, shown + step)))
   }
-  const kelvin = typeof state?.a.color_temp_kelvin === 'number' ? state.a.color_temp_kelvin : null
-  const modes = Array.isArray(state?.a.supported_color_modes) ? (state!.a.supported_color_modes as unknown[]) : []
-  const tunable = modes.includes('color_temp')
-
   return (
-    <div className={`wd-panel${on ? ' wd-panel--lit' : ''}`}>
+    <div
+      ref={track}
+      className={`wd-vslider wd-live${on || drag ? '' : ' wd-vslider--off'}${editable ? '' : ' wd-vslider--ro'}${fill ? ' wd-vslider--rgb' : ''}${busy ? ' wd-busy' : ''}`}
+      // A coloured lamp fills the slider in its own colour.
+      style={fill ? ({ '--wd-fill': fill } as React.CSSProperties) : undefined}
+      role="slider"
+      tabIndex={editable ? 0 : -1}
+      aria-label={label}
+      aria-orientation="vertical"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={shown}
+      aria-disabled={!editable}
+      onKeyDown={onKey}
+      onPointerDown={(event) => {
+        if (!editable) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setDrag(fromPointer(event))
+      }}
+      onPointerMove={(event) => drag !== null && setDrag(fromPointer(event))}
+      onPointerUp={(event) => {
+        if (drag === null) return
+        commit(fromPointer(event))
+        setDrag(null)
+      }}
+      onPointerCancel={() => setDrag(null)}
+    >
+      <div className="wd-vslider__fill" style={{ transform: `scaleY(${shown / 100})` }} />
+      <div className="wd-vslider__val wd-num">{dead ? '–' : `${shown} %`}</div>
+    </div>
+  )
+}
+
+function WhiteSwatches({ entity, editable }: { entity: string; editable: boolean }) {
+  const { t } = useTranslation('wall_dashboard')
+  const state = useEntity(entity)
+  const white = isOn(state) && state!.a.color_mode === 'color_temp'
+  const kelvin = white && typeof state!.a.color_temp_kelvin === 'number' ? state!.a.color_temp_kelvin : null
+  return (
+    <div className="wd-sw">
+      {TEMPERATURES.map((item) => (
+        <button
+          key={item.kelvin}
+          type="button"
+          className={`wd-swatch wd-press${kelvin !== null && Math.abs(kelvin - item.kelvin) < 350 ? ' wd-swatch--on' : ''}`}
+          style={{ background: item.color }}
+          aria-label={t(item.label)}
+          disabled={!editable}
+          onClick={() => runAction(entity, 'turn_on', { color_temp_kelvin: item.kelvin })}
+        />
+      ))}
+    </div>
+  )
+}
+
+function WheelHandle({ style, color }: { style?: React.CSSProperties; color?: string }) {
+  return (
+    <div className="wd-wheel__handle" style={{ ...style, top: 0, left: 0 }}>
+      <div style={{ background: color }} />
+    </div>
+  )
+}
+
+function ColorPicker({ entity, editable }: { entity: string; editable: boolean }) {
+  const { t } = useTranslation('wall_dashboard')
+  const state = useEntity(entity)
+  const busy = useBusy(entity)
+  const current = lampRgb(state)
+  const [draft, setDraft] = React.useState<HsvaColor | null>(null)
+  const timer = React.useRef<number | undefined>(undefined)
+  React.useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Whatever Home Assistant reports next replaces the finger's position.
+  const reported = current ? current.join(',') : 'white'
+  React.useEffect(() => setDraft(null), [reported])
+
+  const base = current ? rgbaToHsva({ r: current[0], g: current[1], b: current[2], a: 1 }) : { h: 0, s: 0, v: 100, a: 1 }
+  const shown = { ...(draft ?? base), v: 100 }
+  const send = (rgb: [number, number, number]) => runAction(entity, 'turn_on', { rgb_color: rgb })
+  return (
+    <>
+      <div
+        className={`wd-wheel wd-live${editable ? '' : ' wd-wheel--ro'}${busy ? ' wd-busy' : ''}`}
+        role="img"
+        aria-label={t('light.wheel')}
+      >
+        <Wheel
+          width={232}
+          height={232}
+          color={shown}
+          pointer={WheelHandle}
+          onChange={(color) => {
+            if (!editable) return
+            setDraft(color.hsva)
+            window.clearTimeout(timer.current)
+            timer.current = window.setTimeout(() => send([color.rgb.r, color.rgb.g, color.rgb.b]), WHEEL_COMMIT_MS)
+          }}
+        />
+      </div>
+      <div className="wd-cpresets">
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.label}
+            type="button"
+            className="wd-dot wd-press"
+            style={{ background: `rgb(${preset.rgb.join(',')})` }}
+            aria-label={t(preset.label)}
+            disabled={!editable}
+            onClick={() => send(preset.rgb)}
+          />
+        ))}
+      </div>
+    </>
+  )
+}
+
+function LightPanel({ entity, title, onBack, backLabel }: {
+  entity: string
+  title: string
+  onBack: (() => void) | null
+  backLabel: string
+}) {
+  const { t } = useTranslation('wall_dashboard')
+  const state = useEntity(entity)
+  const dead = isUnavailable(state)
+  const on = isOn(state)
+  const editable = !dead && canDo(entity, 'turn_on')
+  const caps = lightCaps(state)
+  const [view, setView] = React.useState<'dim' | 'color'>('dim')
+  React.useEffect(() => setView('dim'), [entity])
+  const rgb = lampRgb(state)
+  const kelvin = on && state!.a.color_mode === 'color_temp' && typeof state!.a.color_temp_kelvin === 'number' ? state!.a.color_temp_kelvin : null
+  const status = dead ? t('state.unavailable') : !on ? t('state.off') : rgb ? t('light.color') : kelvin ? t('light.kelvin', { kelvin }) : t('state.on')
+  const colorView = caps.color && view === 'color'
+  return (
+    <div
+      className={`wd-panel wd-lp${on ? ' wd-panel--lit' : ''}`}
+      style={rgb ? ({ '--wd-glow': `rgb(${rgb.join(',')})` } as React.CSSProperties) : undefined}
+    >
       <div className="wd-ptitle">
-        <div>
-          <b>{t('light.all')}</b>
+        <div className="wd-clip">
+          <b className="wd-clip">{title}</b>
           <span className="wd-num wd-live">
-            {dead ? t('state.unavailable') : !on ? t('state.off') : kelvin ? t('light.kelvin', { kelvin }) : t('state.on')}
+            {rgb && <i className="wd-cdot" style={{ background: `rgb(${rgb.join(',')})` }} />}
+            {status}
           </span>
         </div>
-        <Icon name="lightbulb" size={26} />
+        {onBack ? (
+          <button type="button" className="wd-segbtn wd-press" onClick={onBack}>{backLabel}</button>
+        ) : (
+          <Icon name="lightbulb" size={26} />
+        )}
       </div>
-      <div
-        ref={track}
-        className={`wd-vslider wd-live${on || drag ? '' : ' wd-vslider--off'}${editable ? '' : ' wd-vslider--ro'}${busy ? ' wd-busy' : ''}`}
-        role="slider"
-        tabIndex={editable ? 0 : -1}
-        aria-label={t('light.brightness')}
-        aria-orientation="vertical"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={shown}
-        aria-disabled={!editable}
-        onKeyDown={onKey}
-        onPointerDown={(event) => {
-          if (!editable) return
-          event.currentTarget.setPointerCapture(event.pointerId)
-          setDrag(fromPointer(event))
-        }}
-        onPointerMove={(event) => drag !== null && setDrag(fromPointer(event))}
-        onPointerUp={(event) => {
-          if (drag === null) return
-          commit(fromPointer(event))
-          setDrag(null)
-        }}
-        onPointerCancel={() => setDrag(null)}
-      >
-        <div className="wd-vslider__fill" style={{ transform: `scaleY(${shown / 100})` }} />
-        <div className="wd-vslider__val wd-num">{dead ? '–' : `${shown} %`}</div>
-      </div>
-      {tunable && (
-        <div className="wd-sw">
-          {TEMPERATURES.map((item) => (
+      {caps.color && (
+        <div className="wd-seg wd-seg--fill" role="tablist">
+          {(['dim', 'color'] as const).map((key) => (
             <button
-              key={item.kelvin}
-              type="button"
-              className={`wd-swatch wd-press${kelvin !== null && Math.abs(kelvin - item.kelvin) < 350 ? ' wd-swatch--on' : ''}`}
-              style={{ background: item.color }}
-              aria-label={t(item.label)}
-              disabled={!editable}
-              onClick={() => runAction(entity, 'turn_on', { color_temp_kelvin: item.kelvin })}
-            />
+              key={key} type="button" role="tab" aria-selected={view === key}
+              className={`wd-segbtn wd-press${view === key ? ' wd-segbtn--on' : ''}`}
+              onClick={() => setView(key)}
+            >
+              {t(key === 'dim' ? 'light.tab_dim' : 'light.tab_color')}
+            </button>
           ))}
         </div>
       )}
+      {colorView ? (
+        <ColorPicker entity={entity} editable={editable} />
+      ) : (
+        <Dimmer
+          entity={entity}
+          label={`${title}: ${t('light.tab_dim')}`}
+          editable={editable}
+          fill={rgb ? `rgb(${rgb.join(',')})` : null}
+        />
+      )}
+      {caps.temp && <WhiteSwatches entity={entity} editable={editable} />}
     </div>
   )
 }
 
 // ─── Single lights, sockets, scenes ───────────────────────────────────────────
 
-function SwitchTile({ item, kind }: { item: EntityRef; kind: 'light' | 'switch' }) {
+function SwitchTile({ item, kind, selected, onTune }: {
+  item: EntityRef
+  kind: 'light' | 'switch'
+  selected?: boolean
+  onTune?: (entity: string) => void
+}) {
   const { t } = useTranslation('wall_dashboard')
   const state = useEntity(item.entity)
   const busy = useBusy(item.entity)
@@ -111,21 +266,40 @@ function SwitchTile({ item, kind }: { item: EntityRef; kind: 'light' | 'switch' 
   const on = isOn(state)
   const action = on ? 'turn_off' : 'turn_on'
   const pct = brightnessPct(state)
+  const rgb = lampRgb(state)
   const status = dead ? t('state.unavailable') : on ? (pct !== null ? `${pct} %` : t('state.on')) : t('state.off')
+  const caps = lightCaps(state)
+  // A lamp that can do more than on/off opens its own controls in the panel.
+  const tunable = !!onTune && item.entity.startsWith('light.') && !dead && (caps.dim || caps.color)
+  const name = item.name ?? item.entity
   return (
-    <button
-      type="button"
-      className={`wd-lt wd-press wd-live${on ? ' wd-lt--on' : ''}${dead ? ' wd-lt--bad' : ''}${busy ? ' wd-busy' : ''}`}
-      aria-pressed={on}
-      disabled={dead || !canDo(item.entity, action)}
-      onClick={() => runAction(item.entity, action)}
-    >
-      <Icon name={dead ? 'error' : item.icon ?? (kind === 'light' ? 'lightbulb' : 'outlet')} size={24} />
-      <div className="wd-clip">
-        <b className="wd-clip">{item.name ?? item.entity}</b>
-        <span className="wd-num">{status}</span>
-      </div>
-    </button>
+    <div className={`wd-ltw${tunable ? ' wd-ltw--tune' : ''}${selected ? ' wd-ltw--sel' : ''}`}>
+      <button
+        type="button"
+        className={`wd-lt wd-press wd-live${on ? ' wd-lt--on' : ''}${rgb ? ' wd-lt--rgb' : ''}${dead ? ' wd-lt--bad' : ''}${busy ? ' wd-busy' : ''}`}
+        style={rgb ? ({ '--wd-glow': `rgb(${rgb.join(',')})` } as React.CSSProperties) : undefined}
+        aria-pressed={on}
+        disabled={dead || !canDo(item.entity, action)}
+        onClick={() => runAction(item.entity, action)}
+      >
+        <Icon name={dead ? 'error' : item.icon ?? (kind === 'light' ? 'lightbulb' : 'outlet')} size={24} />
+        <div className="wd-clip">
+          <b className="wd-clip">{name}</b>
+          <span className="wd-num">{status}</span>
+        </div>
+      </button>
+      {tunable && (
+        <button
+          type="button"
+          className="wd-tune wd-press"
+          aria-label={t('light.adjust', { name })}
+          aria-pressed={!!selected}
+          onClick={() => onTune!(item.entity)}
+        >
+          <Icon name="tune" size={20} />
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -329,6 +503,13 @@ export function RoomPopup({
   const modeEntity = (id: string | null | undefined) => config.header.modes.find((mode) => mode.id === id)?.entity
   // A room whose main "light" is a plain switch gets a button, not a dimmer.
   const dimmable = !!room.light && room.light.startsWith('light.')
+  // The panel controls the room's light group, or the single lamp picked via
+  // its tune button.
+  const fallback = dimmable ? room.light! : null
+  const [target, setTarget] = React.useState<string | null>(fallback)
+  React.useEffect(() => setTarget(fallback), [fallback])
+  const picked = target && target !== fallback ? room.lights.find((item) => item.entity === target) : undefined
+  const tune = (entity: string) => setTarget((current) => (current === entity ? fallback : entity))
   const switchables = [
     ...(room.light && !dimmable ? [{ item: { entity: room.light, name: room.name } as EntityRef, kind: 'light' as const }] : []),
     ...room.lights.map((item) => ({ item, kind: 'light' as const })),
@@ -341,7 +522,7 @@ export function RoomPopup({
     ...room.sensors.filter((sensor) => sensor.entity !== room.temperature && sensor.entity !== room.humidity),
   ].slice(0, 4)
   const hasMiddle = switchables.length > 0 || room.scenes.length > 0 || !!room.media || values.length > 0
-  const columns = [dimmable ? '270px' : null, 'minmax(0, 1fr)', room.covers.length ? '280px' : null].filter(Boolean).join(' ')
+  const columns = [target ? '270px' : null, 'minmax(0, 1fr)', room.covers.length ? '280px' : null].filter(Boolean).join(' ')
   return (
     <>
       <div className="wd-scrim" onClick={onClose} />
@@ -356,11 +537,21 @@ export function RoomPopup({
             <Icon name="close" size={24} />
           </button>
         </div>
-        {dimmable && <BrightnessPanel entity={room.light!} />}
+        {target && (
+          <LightPanel
+            key={target}
+            entity={target}
+            title={picked ? picked.name ?? picked.entity : t('light.all')}
+            onBack={picked ? () => setTarget(fallback) : null}
+            backLabel={fallback ? t('light.back_all') : t('common.close')}
+          />
+        )}
         <div className="wd-col">
           {switchables.length > 0 && (
             <div className="wd-lights">
-              {switchables.slice(0, 6).map(({ item, kind }) => <SwitchTile key={item.entity} item={item} kind={kind} />)}
+              {switchables.slice(0, 6).map(({ item, kind }) => (
+                <SwitchTile key={item.entity} item={item} kind={kind} selected={item.entity === target} onTune={tune} />
+              ))}
             </div>
           )}
           {room.scenes.length > 0 && (

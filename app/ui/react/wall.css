@@ -6,7 +6,9 @@
  * Performance rules (weak tablet GPUs — see README "Performance"):
  *   - no backdrop-filter, no blur, no background photos: the glass look is a
  *     flat translucent fill plus a gradient;
- *   - transitions and animations touch `transform` and `opacity` only;
+ *   - transitions and animations touch `transform` and `opacity` only (the
+ *     drifting background too: its light fields are pre-painted layers that
+ *     only move);
  *   - a fixed grid in a fixed stage, text is cut with an ellipsis instead of
  *     wrapping — nothing reflows when a value changes.
  *
@@ -60,10 +62,9 @@
   overflow: hidden;
   color: var(--wd-ink);
   font: 16px/1.5 var(--lx-font-sans, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
-  background:
-    radial-gradient(900px 500px at 88% -12%, color-mix(in srgb, var(--wd-acc) 10%, transparent), transparent 60%),
-    radial-gradient(800px 500px at -10% 112%, color-mix(in srgb, var(--wd-acc3) 10%, transparent), transparent 60%),
-    var(--wd-bg);
+  background: var(--wd-bg);
+  /* The aura (z-index -1) paints above this background, below everything else. */
+  isolation: isolate;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
@@ -263,6 +264,76 @@
   color: var(--wd-warn);
 }
 
+/* ── Aura: the living background ─────────────────────────────────────────── */
+.wd-aura {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 2s ease;
+}
+.wd-aura i {
+  position: absolute;
+  width: 1000px;
+  height: 1000px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--wd-aura), transparent);
+  will-change: transform;
+  animation: 50s ease-in-out infinite alternate;
+}
+.wd-aura i:nth-child(1) {
+  --wd-aura: color-mix(in srgb, var(--wd-a1) 55%, transparent);
+  right: -300px;
+  top: -460px;
+  animation-name: wd-drift-1;
+  animation-duration: 47s;
+}
+.wd-aura i:nth-child(2) {
+  --wd-aura: color-mix(in srgb, var(--wd-a2) 50%, transparent);
+  left: -340px;
+  bottom: -480px;
+  animation-name: wd-drift-2;
+  animation-duration: 61s;
+}
+.wd-aura i:nth-child(3) {
+  --wd-aura: color-mix(in srgb, var(--wd-a3) 34%, transparent);
+  width: 760px;
+  height: 760px;
+  left: 24%;
+  top: 8%;
+  animation-name: wd-drift-3;
+  animation-duration: 73s;
+}
+.wd-aura[data-phase='day'] {
+  --wd-a1: var(--wd-acc);
+  --wd-a2: #2dd4bf;
+  --wd-a3: #60a5fa;
+}
+.wd-aura[data-phase='evening'] {
+  --wd-a1: #ff9d4d;
+  --wd-a2: var(--wd-acc3);
+  --wd-a3: #f472b6;
+}
+.wd-aura[data-phase='night'] {
+  --wd-a1: #6366f1;
+  --wd-a2: #7c3aed;
+  --wd-a3: #0ea5e9;
+  opacity: 0.55;
+}
+@keyframes wd-drift-1 {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-340px, 200px, 0) scale(1.2); }
+}
+@keyframes wd-drift-2 {
+  from { transform: translate3d(0, 0, 0) scale(1.1); }
+  to { transform: translate3d(380px, -170px, 0) scale(0.9); }
+}
+@keyframes wd-drift-3 {
+  from { transform: translate3d(-140px, 70px, 0) scale(0.9); }
+  to { transform: translate3d(220px, -90px, 0) scale(1.15); }
+}
+
 /* ── Main grid ──────────────────────────────────────────────────────────── */
 .wd-main {
   display: grid;
@@ -428,7 +499,8 @@
 /* ── Info strip ─────────────────────────────────────────────────────────── */
 .wd-strip {
   display: grid;
-  grid-template-columns: 1.3fr 0.95fr 1.2fr 1.05fr;
+  /* Energy, devices, vacuums — the calendar sits in the side column. */
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
   gap: 10px;
   min-height: 0;
 }
@@ -458,11 +530,16 @@
 }
 .wd-ev {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 8px;
-  font-size: 14px;
+  /* Wide enough for "10:30 AM" and "ganztägig". */
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 15px;
   line-height: 1.3;
-  padding: 4px 0;
+  padding: 5px 0;
+}
+.wd-ev--allday b {
+  font-weight: 500;
+  color: var(--wd-muted);
 }
 .wd-ev b {
   font-weight: 600;
@@ -563,6 +640,53 @@
   grid-template-rows: auto auto minmax(0, 1fr);
   gap: 12px;
   min-height: 0;
+}
+.wd-side__rest {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+.wd-side__rest--two {
+  grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.wd-cal {
+  display: flex;
+  flex-direction: column;
+}
+.wd-cal__list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  /* More days than fit fade out at the bottom edge instead of being cut. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
+.wd-cal__day + .wd-cal__day {
+  margin-top: 10px;
+}
+.wd-cal__day h4 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--wd-muted);
+}
+.wd-cal__day:first-child h4 {
+  color: var(--wd-acc);
+}
+.wd-cal__waste {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wd-soft);
+  font-size: 14px;
+}
+.wd-cal__waste svg {
+  color: var(--wd-muted);
+  flex: none;
 }
 .wd-jv {
   border-color: var(--wd-bd);
@@ -799,7 +923,8 @@
   min-height: 0;
 }
 .wd-panel--lit {
-  border-color: color-mix(in srgb, var(--wd-lamp) 30%, transparent);
+  /* A coloured lamp lights the border in its colour, white light in amber. */
+  border-color: color-mix(in srgb, var(--wd-glow, var(--wd-lamp)) 34%, transparent);
 }
 .wd-ptitle {
   display: flex;
@@ -835,6 +960,10 @@
   transform-origin: 50% 100%;
   will-change: transform;
 }
+/* A lamp in a colour mode fills the slider in its own colour. */
+.wd-vslider--rgb .wd-vslider__fill {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--wd-fill) 62%, #000), var(--wd-fill));
+}
 .wd-vslider--off .wd-vslider__fill {
   opacity: 0.25;
 }
@@ -865,6 +994,48 @@
 }
 .wd-root button.wd-swatch--on {
   border-color: var(--wd-ink);
+}
+.wd-seg--fill {
+  margin: 0;
+}
+.wd-seg--fill > button.wd-segbtn {
+  flex: 1;
+}
+.wd-wheel {
+  display: grid;
+  place-items: center;
+  padding: 4px 0;
+  touch-action: none;
+}
+.wd-wheel--ro {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.wd-wheel__handle > div {
+  width: 30px;
+  height: 30px;
+  transform: translate(-15px, -15px);
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.wd-cpresets {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-root button.wd-dot {
+  height: 38px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, #fff 20%, transparent);
+}
+.wd-cdot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 .wd-col {
   display: flex;
@@ -901,6 +1072,45 @@
 }
 .wd-lt--on svg {
   color: var(--wd-lamp);
+}
+.wd-root button.wd-lt--rgb {
+  border-color: color-mix(in srgb, var(--wd-glow) 45%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--wd-glow) 20%, transparent),
+    color-mix(in srgb, var(--wd-ink) 3%, transparent) 60%
+  );
+}
+.wd-lt--rgb svg {
+  color: var(--wd-glow);
+}
+/* A lamp tile with its own controls: the tune button sits inside the tile. */
+.wd-ltw {
+  position: relative;
+  min-width: 0;
+}
+.wd-root .wd-ltw--tune > button.wd-lt {
+  padding-right: 60px;
+}
+.wd-root button.wd-tune {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--wd-faint);
+  color: var(--wd-muted);
+}
+.wd-root .wd-ltw--sel > button.wd-lt {
+  box-shadow: inset 0 0 0 2px var(--wd-acc);
+}
+.wd-root .wd-ltw--sel > button.wd-tune {
+  background: color-mix(in srgb, var(--wd-acc) 18%, transparent);
+  color: var(--wd-ink);
 }
 .wd-root button.wd-lt--bad {
   border-color: color-mix(in srgb, var(--wd-down) 30%, transparent);
@@ -1316,8 +1526,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 12px 0;
 }
-.wd-root--compact .wd-side > * {
+.wd-root--compact .wd-side > *,
+.wd-root--compact .wd-side__rest > * {
   margin-bottom: 12px;
+}
+.wd-root--compact .wd-side__rest {
+  display: block;
 }
 .wd-root--compact .wd-pop {
   position: fixed;
@@ -1370,5 +1584,9 @@
   .wd-root *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  /* An endless alternating drift at 0.01 ms would flicker: hold it still. */
+  .wd-aura i {
+    animation: none !important;
   }
 }

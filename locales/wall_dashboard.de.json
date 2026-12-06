@@ -79,10 +79,12 @@
   },
   "calendar": {
     "title": "Kalender",
-    "today": "heute",
+    "today": "Heute",
     "waste": "Müll",
     "empty": "Nichts in den nächsten {{days}} Tagen",
-    "failed": "Kalender nicht erreichbar"
+    "failed": "Kalender nicht erreichbar",
+    "tomorrow": "Morgen",
+    "all_day": "ganztägig"
   },
   "energy": {
     "title": "Strom",
@@ -138,7 +140,21 @@
     "kelvin": "{{kelvin}} K",
     "warm": "Warmweiß",
     "neutral": "Neutralweiß",
-    "cool": "Kaltweiß"
+    "cool": "Kaltweiß",
+    "tab_dim": "Helligkeit",
+    "tab_color": "Farbe",
+    "color": "Farbe",
+    "wheel": "Farbrad",
+    "adjust": "{{name}} einstellen",
+    "back_all": "Alle",
+    "colors": {
+      "red": "Rot",
+      "orange": "Orange",
+      "yellow": "Gelb",
+      "green": "Grün",
+      "blue": "Blau",
+      "purple": "Lila"
+    }
   },
   "media": {
     "title": "Lautsprecher",

@@ -1,4 +1,5 @@
 import React from 'react'
+import { CalendarCard } from './Calendar'
 import { useTranslation } from 'react-i18next'
 import type { DashboardConfig, TimerItem } from '../lib/api'
 import { api } from '../lib/api'
@@ -157,11 +158,17 @@ function TasksCard({ lists }: { lists: DashboardConfig['tasks'] }) {
 }
 
 export const Side = React.memo(function Side({ config, client }: { config: DashboardConfig; client: string | null }) {
+  const calendar = config.strip.calendar
+  const tasks = config.tasks.length > 0
   return (
     <aside className="wd-side">
       <JarvisCard />
       <TimersCard client={config.tablet ? client : null} room={config.tablet?.room ?? null} />
-      {config.tasks.length > 0 ? <TasksCard lists={config.tasks} /> : <div />}
+      {/* Calendar and tasks share what is left; one alone takes all of it. */}
+      <div className={`wd-side__rest${calendar && tasks ? ' wd-side__rest--two' : ''}`}>
+        {calendar && <CalendarCard card={calendar} />}
+        {tasks && <TasksCard lists={config.tasks} />}
+      </div>
     </aside>
   )
 })

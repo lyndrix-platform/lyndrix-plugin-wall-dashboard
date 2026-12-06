@@ -7,22 +7,22 @@ Core, und geschaltet wird nur, was in der Konfiguration steht.
 | | |
 |---|---|
 | Plugin-ID | `lyndrix.plugin.wall_dashboard` |
-| Version | 0.1.0 (erster Stand, siehe [Stand und Grenzen](#stand-und-grenzen)) |
+| Version | 0.2.0 (Entwicklungsstand, siehe [Stand und Grenzen](#stand-und-grenzen)) |
 | Seite | `/apps/lyndrix-plugin-wall_dashboard/wall` |
 | API | `/api/plugins/lyndrix.plugin.wall_dashboard/…` |
 | Core | ab 1.7.0, Platzierung `any` |
 
 ## Stand und Grenzen
 
-Version 0.1.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
+Version 0.2.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
 
-- **Geprüft:** 156 automatische Tests (Konfiguration, Positivliste, Zustands-Diff, SSE-Bündelung, Tickets,
+- **Im Betrieb:** Seit 0.1.0 läuft das Plugin in einem Lyndrix-Core mit mehreren Instanzen gegen ein echtes
+  Home Assistant; Verbindung, Zustände und Schalten funktionieren dort.
+- **Geprüft:** 159 automatische Tests (Konfiguration, Positivliste, Zustands-Diff, SSE-Bündelung, Tickets,
   Timer auf SQLite mit Fremdschlüsseln, HA-Protokoll gegen eine nachgebaute Gegenstelle, jede API-Route mit
   Berechtigung). Die Oberfläche wurde im Browser gegen die echte Plugin-API mit Demo-Daten durchgespielt
   (Schalten, Nur-Anzeige-Raum, Nachfrage, Timer, Regler, Popup, Nachtansicht, vier Bildschirmgrößen).
-- **Nicht geprüft:** der Betrieb gegen ein echtes Home Assistant, der Betrieb in einem laufenden Lyndrix-Core
-  und die Anzeige auf den Tablets selbst. Das WebSocket-Protokoll ist nach der Home-Assistant-Dokumentation
-  umgesetzt; der erste echte Verbindungsaufbau steht aus.
+- **Nicht geprüft:** die Anzeige auf den Tablets selbst (Fully-Anbindung, Ladezeit, Bildrate).
 - **Noch nicht enthalten:** Jarvis (Sprache, Mikrofon, letzter Wortwechsel) – die Karte zeigt „Jarvis offline“.
   Aufgaben kommen nur aus `todo`-Entities von Home Assistant, nicht aus Vikunja. Ein abgelaufener Timer wird
   angezeigt, aber nicht angesagt und nicht mit Ton gemeldet. Der Strompreis-Verlauf fehlt. Die Kachel-Reihenfolge
@@ -64,7 +64,7 @@ nur auf ihre Domain geprüft; ob es die Entity gibt, zeigt sich auf dem Tablet (
 | `house` | Gruppe aller Lichter, Gruppe aller Rollläden, bis zu vier Lichtgruppen |
 | `rooms` | je Raum: Gruppenlicht, Anwesenheit, Temperatur, Feuchte, Einzellichter, Steckdosen, Szenen, Rollläden, Lautsprecher, Sensoren |
 | `tiles` | Reihenfolge der höchstens 12 Kacheln (`all_lights`, `covers` oder eine Raum-ID) |
-| `strip` | Kalender mit Müll, Strom, Geräte, Saugroboter |
+| `strip` | Kalender mit Müll (angezeigt in der Seitenspalte), Strom, Geräte, Saugroboter |
 | `tasks` | `todo`-Listen |
 | `night` | Helfer und/oder Zeitfenster, Helligkeit, Weckdauer, bis zu drei Werte |
 
@@ -89,8 +89,15 @@ curl -X PUT "$LYNDRIX/api/plugins/lyndrix.plugin.wall_dashboard/tablets/tablet-w
 ## Bedienung
 
 - **Kachel:** Das runde Symbol schaltet das Licht des Raums, die übrige Fläche öffnet den Raum.
-- **Raum-Popup:** Helligkeit der Gruppe (ziehen, beim Loslassen wird geschaltet), Farbtemperatur, Einzellichter,
-  Steckdosen, Szenen, Lautsprecher, Sensorwerte, Rollläden je Fenster.
+- **Raum-Popup:** Lichtpanel, Einzellichter, Steckdosen, Szenen, Lautsprecher, Sensorwerte, Rollläden je Fenster.
+- **Lichtpanel:** steuert die Lichtgruppe des Raums. Helligkeit (ziehen, beim Loslassen wird geschaltet) und
+  drei Weißtöne; kann die Lampe Farben, gibt es den Reiter „Farbe“ mit Farbrad und sechs Vorgaben. Das Regler-Symbol
+  an einer Einzellampe holt diese Lampe ins Panel, „Alle“ führt zurück. Eine farbige Lampe färbt Regler, Rand
+  und Kachel in ihrer Farbe.
+- **Kalender:** in der Seitenspalte unter den Timern, nach Tagen gruppiert (Heute, Morgen, Wochentag),
+  ganztägige Termine zuerst. Ein Termin, der in zwei Kalendern steht, erscheint einmal.
+- **Hintergrund:** drei weiche Lichtfelder, die langsam wandern. Ihre Farben folgen dem Hausmodus (Modi mit den
+  IDs `day`, `evening`, `night`, `sleeping`), sonst der Uhrzeit. Bei „Bewegung reduzieren“ stehen sie still.
 - **Anzeige folgt Home Assistant:** Eine Kachel wechselt erst, wenn Home Assistant den neuen Zustand meldet.
   Bis dahin ist sie abgedunkelt. Schlägt das Schalten fehl, sagt eine Meldung, dass nichts geschaltet wurde.
 - **Verbindung weg:** Eine Zeile in der Kopfzeile nennt, welche Verbindung fehlt (Lyndrix oder Home Assistant);
@@ -185,13 +192,16 @@ Die Zielgeräte sind zwei ältere 10-Zoll-Tablets. Daraus folgen Regeln, die bei
 
 - Kein `backdrop-filter`, kein Blur, keine Hintergrundfotos. Der Glas-Look ist eine halbtransparente Fläche
   mit Verlauf.
-- Übergänge und Animationen nur über `transform` und `opacity`.
+- Übergänge und Animationen nur über `transform` und `opacity`. Auch der Hintergrund: Seine Lichtfelder werden
+  einmal gezeichnet und danach nur verschoben.
 - Der Zustand liegt in einem kleinen externen Store. Jede Kachel liest mit `useSyncExternalStore` nur ihre
   eigenen Entities: Eine Lichtänderung rendert eine Kachel neu, nicht die Seite. Die Uhr rendert einmal je Minute.
 - Keine Chart- und keine Animationsbibliothek. Icons sind eine feste Teilmenge von lucide im Bundle, es wird
-  keine Icon-Schrift geladen.
+  keine Icon-Schrift geladen. Das Farbrad ist `@uiw/react-color-wheel` (Version fest gepinnt); es nutzt das React
+  der Shell über einen kleinen Ersatz für `react/jsx-runtime` (`lib/jsx-runtime.ts`), es kommt keine zweite
+  React-Kopie ins Bundle.
 - Feste Bühne von 1280 × 800, die als Ganzes skaliert wird; lange Texte werden mit „…“ gekürzt, nichts bricht um.
-- **Bundle-Budget: 150 KB gzip.** Aktuell rund 28 KB. `npm run size` bricht ab, wenn das Budget überschritten ist.
+- **Bundle-Budget: 150 KB gzip.** Aktuell rund 34 KB. `npm run size` bricht ab, wenn das Budget überschritten ist.
 
 Zeit bis zur ersten Anzeige, Bildrate beim Öffnen des Popups und CPU-Last von Fully im Leerlauf sind noch am
 Gerät zu messen.
