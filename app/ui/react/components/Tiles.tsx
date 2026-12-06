@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import type { DashboardConfig, EntityRef, RoomConfig } from '../lib/api'
 import { canDo, isReadonly, runAction } from '../lib/actions'
 import { brightnessPct, isOn, isUnavailable, num } from '../lib/format'
+import { type PanelName, openPanel, sceneRooms } from '../lib/house'
 import { Icon } from '../lib/icons'
 import { useBusy, useEntity } from '../lib/store'
+import { SmokeBadge } from './House'
 
 /** "21,4° · 46 %" from a room's temperature and humidity sensors. */
 function Climate({ temperature, humidity }: { temperature?: string; humidity?: string }) {
@@ -23,6 +25,14 @@ function PresenceDot({ entity }: { entity: string }) {
   const { t } = useTranslation('wall_dashboard')
   const state = useEntity(entity)
   return isOn(state) ? <span className="wd-pres wd-live" role="img" aria-label={t('tile.presence')} /> : null
+}
+
+/** The light automation is off: the light stays as it was set. */
+function ManualHint({ entity }: { entity: string }) {
+  const { t } = useTranslation('wall_dashboard')
+  const state = useEntity(entity)
+  if (isUnavailable(state) || isOn(state)) return null
+  return <span className="wd-manual wd-live"><Icon name="lightbulb" size={14} />{t('auto.manual_short')}</span>
 }
 
 function RoomTile({ room, onOpen }: { room: RoomConfig; onOpen: (id: string) => void }) {
@@ -62,6 +72,7 @@ function RoomTile({ room, onOpen }: { room: RoomConfig; onOpen: (id: string) => 
       <div className="wd-tile__ft">
         {locked && <Icon name="lock" size={15} />}
         {room.readonly ? <span>{t('tile.readonly')}</span> : room.confirm ? <span>{t('tile.confirm')}</span> : null}
+        {room.auto_light && <ManualHint entity={room.auto_light} />}
         <Climate temperature={room.temperature} humidity={room.humidity} />
       </div>
     </div>
@@ -107,7 +118,10 @@ function AllLightsTile({ config }: { config: DashboardConfig }) {
         <Icon name={dead ? 'error' : 'home'} size={24} />
       </button>
       <h3 className="wd-tile__name wd-clip">{t('tile.all_lights')}</h3>
-      <div className="wd-tile__st wd-clip wd-live">{t(dead ? 'state.unavailable' : on ? 'tile.some_on' : 'tile.all_dark')}</div>
+      <div className="wd-tile__st wd-tile__st--row wd-live">
+        <span className="wd-clip">{t(dead ? 'state.unavailable' : on ? 'tile.some_on' : 'tile.all_dark')}</span>
+        <SmokeBadge config={config} />
+      </div>
       {config.house.light_groups.length > 0 && (
         <div className="wd-tile__actions">
           {config.house.light_groups.map((group) => <GroupChip key={group.entity} group={group} />)}
@@ -136,6 +150,7 @@ function CoversTile({ entity }: { entity: string }) {
   ]
   return (
     <div className={`wd-tile${dead ? ' wd-tile--bad' : ''}`}>
+      <button type="button" className="wd-tile__open" onClick={() => openPanel('covers')} aria-label={t('cover.show_all')} />
       <div className={`wd-tile__ic wd-live${busy ? ' wd-busy' : ''}`}>
         <Icon name={dead ? 'error' : 'blinds'} size={24} />
       </div>
@@ -160,6 +175,30 @@ function CoversTile({ entity }: { entity: string }) {
   )
 }
 
+/** Scenes, media, guests, away — whatever is configured, as a 2 × 2 grid. */
+function QuickTile({ config }: { config: DashboardConfig }) {
+  const { t } = useTranslation('wall_dashboard')
+  const items: [PanelName, string, string][] = []
+  if (sceneRooms(config).length) items.push(['scenes', 'auto_mode', 'scenes.title'])
+  if (config.media.players.length) items.push(['media', 'music_note', 'media.panel'])
+  if (config.guests) items.push(['guests', 'qr_code', 'guests.title'])
+  if (config.away) items.push(['away', 'logout', 'away.button'])
+  return (
+    <div className={`wd-tile wd-quick wd-quick--${items.length}`}>
+      {items.map(([panel, icon, label]) => (
+        <button
+          key={panel} type="button"
+          className={`wd-quick__b wd-press${panel === 'away' ? ' wd-quick__b--away' : ''}`}
+          onClick={() => openPanel(panel)}
+        >
+          <Icon name={icon} size={22} />
+          <span className="wd-clip">{t(label)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export const Tiles = React.memo(function Tiles({
   config, onOpen,
 }: {
@@ -171,6 +210,7 @@ export const Tiles = React.memo(function Tiles({
       {config.tiles.map((id) => {
         if (id === 'all_lights') return config.house.lights ? <AllLightsTile key={id} config={config} /> : null
         if (id === 'covers') return config.house.covers ? <CoversTile key={id} entity={config.house.covers} /> : null
+        if (id === 'quick') return <QuickTile key={id} config={config} />
         const room = config.rooms[id]
         return room ? <RoomTile key={id} room={room} onOpen={onOpen} /> : null
       })}

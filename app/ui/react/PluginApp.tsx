@@ -2,7 +2,10 @@ import React from 'react'
 // Provided by the host shell (window.__lyndrix_react_i18next); strings come
 // from locales/wall_dashboard.<locale>.json (namespace "wall_dashboard").
 import { useTranslation } from 'react-i18next'
+import { AdminPanel } from './components/Admin'
 import { Header } from './components/Header'
+import { HousePanel, SmokeAlarm, useFireActive } from './components/House'
+import { AwayDialog, CoversPanel, GuestsPanel, MediaPanel, NoticesPanel, ScenesPanel } from './components/Panels'
 import { Night } from './components/Night'
 import { RoomPopup } from './components/RoomPopup'
 import { Setup } from './components/Setup'
@@ -14,6 +17,7 @@ import type { DashboardConfig } from './lib/api'
 import { ApiError, api } from './lib/api'
 import { answerConfirm, setActionConfig, useUi } from './lib/actions'
 import { inTimeWindow, isOn } from './lib/format'
+import { closePanel, usePanel } from './lib/house'
 import { dimScreen, onMotion, restoreScreen } from './lib/fully'
 import { Icon } from './lib/icons'
 import { startJarvis } from './lib/jarvis'
@@ -127,8 +131,9 @@ function useConfig(client: string | null): [Load, () => void] {
 /** Night screen: the configured helper is on, or the local time is inside the window. */
 function useNight(config: DashboardConfig): boolean {
   const mode = useEntity(config.night.mode_entity)
+  const house = useEntity(config.night.system_modes?.length ? config.header.system_mode?.entity : null)
   const inWindow = useTicking(() => inTimeWindow(config.night.start, config.night.end, new Date()))
-  return isOn(mode) || inWindow
+  return isOn(mode) || (!!house && !!config.night.system_modes?.includes(house.s)) || inWindow
 }
 
 function Dialogs() {
@@ -150,8 +155,8 @@ function Dialogs() {
         </>
       )}
       {toast && (
-        <div className="wd-toast" role="alert">
-          <Icon name="error" size={20} />
+        <div className={`wd-toast${toast.tone === 'ok' ? ' wd-toast--ok' : ''}`} role={toast.tone === 'ok' ? 'status' : 'alert'}>
+          <Icon name={toast.tone === 'ok' ? 'check_circle' : 'error'} size={20} />
           {t(toast.key, toast.params)}
         </div>
       )}
@@ -172,10 +177,13 @@ function Dashboard({
 }) {
   const [roomId, setRoomId] = React.useState<string | null>(null)
   const [awakeUntil, setAwakeUntil] = React.useState(0)
+  const panel = usePanel()
   const link = useLink()
   const night = useNight(config)
+  const fire = useFireActive(config)
   const awake = useTicking(() => Date.now() < awakeUntil)
-  const showNight = night && !awake && roomId === null
+  // Smoke wakes the screen: the alarm is never drawn on a dimmed night view.
+  const showNight = night && !awake && roomId === null && panel === null && !fire
   const wakeMs = config.night.wake_seconds * 1000
 
   const wake = React.useCallback(() => setAwakeUntil(Date.now() + wakeMs), [wakeMs])
@@ -199,8 +207,10 @@ function Dashboard({
   // While a room is open the page behind it takes no focus and no taps.
   const main = React.useRef<HTMLElement>(null)
   React.useEffect(() => {
-    if (main.current) main.current.inert = roomId !== null
-  }, [roomId])
+    if (main.current) main.current.inert = roomId !== null || panel !== null
+  }, [roomId, panel])
+  // A popup left open does not come back the next time the dashboard mounts.
+  React.useEffect(() => closePanel, [])
 
   const openRoom = React.useCallback((id: string) => setRoomId(id), [])
   const closeRoom = React.useCallback(() => setRoomId(null), [])
@@ -208,6 +218,7 @@ function Dashboard({
   const stale = link.connection !== 'open' || link.ha?.connected === false
 
   if (showNight) return <Night config={config} onWake={wake} />
+  const sheet = { config, client, onClose: closePanel }
   return (
     <>
       <Aura config={config} />
@@ -220,6 +231,15 @@ function Dashboard({
         <Side config={config} client={client} />
       </main>
       {room && <RoomPopup room={room} config={config} client={client} onClose={closeRoom} />}
+      {panel === 'house' && <HousePanel {...sheet} />}
+      {panel === 'admin' && <AdminPanel {...sheet} />}
+      {panel === 'covers' && <CoversPanel {...sheet} />}
+      {panel === 'scenes' && <ScenesPanel {...sheet} />}
+      {panel === 'media' && <MediaPanel {...sheet} />}
+      {panel === 'guests' && config.guests && <GuestsPanel {...sheet} />}
+      {panel === 'notices' && <NoticesPanel client={client} onClose={closePanel} />}
+      {panel === 'away' && config.away && <AwayDialog config={config} />}
+      <SmokeAlarm config={config} />
     </>
   )
 }

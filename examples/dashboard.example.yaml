@@ -162,8 +162,9 @@ rooms:
     icon: deck
     light: light.balcony_all
 
-# Order of the tiles on the home screen, at most 12. Room ids plus the two
-# built-ins "all_lights" and "covers". A tablet can have its own order
+# Order of the tiles on the home screen, at most 12. Room ids plus the
+# built-ins "all_lights", "covers" (opens every shutter) and "quick" (scenes,
+# media, guests, away). A tablet can have its own order
 # (PUT /tablets/<client id>).
 tiles:
   - all_lights
@@ -176,8 +177,8 @@ tiles:
   - bathroom
   - workshop
   - laundry
-  - balcony
   - covers
+  - quick
 
 strip:
   calendar:
@@ -203,8 +204,8 @@ tasks:
     - { id: shopping, label: Einkauf, entity: todo.shopping }
 
 night:
-  # Night screen while this helper is on …
-  mode_entity: input_boolean.everybody_asleep
+  # Night screen while the house mode is one of these …
+  system_modes: [Schlafen]
   # … or between these local times.
   start: "22:30"
   end: "06:00"

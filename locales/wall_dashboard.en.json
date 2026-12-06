@@ -15,7 +15,10 @@
     "person_home": "{{name}} is home",
     "person_away": "{{name}} is away",
     "enter_full": "Show full screen",
-    "leave_full": "Leave full screen"
+    "leave_full": "Leave full screen",
+    "people": "{{home}} of {{count}} at home – who is where?",
+    "one_open": "{{name}} open",
+    "many_open": "{{count}} open"
   },
   "link": {
     "server_lost": "No connection to Lyndrix. Reconnecting …",
@@ -75,7 +78,10 @@
     "closing": "closing",
     "do_open": "Open {{name}}",
     "do_stop": "Stop {{name}}",
-    "do_close": "Close {{name}}"
+    "do_close": "Close {{name}}",
+    "show_all": "Show all shutters",
+    "all": "All",
+    "none": "No single shutters are set up."
   },
   "calendar": {
     "title": "Calendar",
@@ -149,7 +155,13 @@
     "done": "done",
     "cancel": "Cancel timer {{name}}",
     "dismiss": "Dismiss timer {{name}}",
-    "more": "+{{count}} more"
+    "more": "+{{count}} more",
+    "custom": "Own duration",
+    "less": "Less",
+    "more_time": "More",
+    "go": "Start",
+    "hours": "{{hours}} h",
+    "hours_minutes": "{{hours}} h {{minutes}} min"
   },
   "tasks": {
     "title": "Tasks",
@@ -193,7 +205,15 @@
     "previous": "Previous track",
     "next": "Next track",
     "play": "Play",
-    "pause": "Pause"
+    "pause": "Pause",
+    "panel": "Media",
+    "off": "off",
+    "turn_on": "Turn on {{name}}",
+    "turn_off": "Turn off {{name}}",
+    "stop": "Stop",
+    "volume": "Volume",
+    "quieter": "Quieter",
+    "louder": "Louder"
   },
   "sensor": {
     "open": "open",
@@ -229,7 +249,8 @@
     "network": "No connection to the server. Nothing was switched.",
     "forbidden": "This account may not switch anything.",
     "not_configured": "The dashboard is not set up yet.",
-    "generic": "That did not work. Nothing was switched."
+    "generic": "That did not work. Nothing was switched.",
+    "bad_option": "Home Assistant does not know this choice. Nothing was switched."
   },
   "forbidden": {
     "title": "No access to the dashboard",
@@ -250,5 +271,97 @@
     "valid": "Valid: {{rooms}} rooms, {{tiles}} tiles, {{home_entities}} entities on the home screen.",
     "more_errors": "{{count}} more problems",
     "forbidden": "The dashboard is not set up yet. Setting it up needs the permission to manage the Wall Dashboard configuration."
+  },
+  "house": {
+    "title": "Home",
+    "open": "Open the home overview",
+    "people": "Who is where",
+    "home": "at home",
+    "away": "away",
+    "unknown_place": "unknown",
+    "since": "since {{when}}",
+    "openings": "Windows and doors"
+  },
+  "smoke": {
+    "title": "Smoke detectors",
+    "ok": "all fine",
+    "fire": "Smoke detected!",
+    "offline": "unreachable",
+    "problem": {
+      "battery": "battery low",
+      "end_of_life": "end of life",
+      "fault": "fault",
+      "self_test": "self test failed",
+      "online": "offline",
+      "tamper": "tampered",
+      "other": "problem"
+    },
+    "summary": {
+      "ok": "Smoke detectors: all fine",
+      "problem": "Smoke detectors: one needs attention",
+      "fire": "Smoke detectors: smoke detected"
+    },
+    "alarm_title": "Smoke alarm",
+    "seen": "Seen"
+  },
+  "admin": {
+    "open": "Open the admin area",
+    "title": "Admin",
+    "nodes": "Servers",
+    "apps": "Applications",
+    "online": "online",
+    "offline": "unreachable",
+    "checking": "checking …",
+    "down": "{{count}} unreachable",
+    "all_up": "all reachable",
+    "good": "fine",
+    "bad": "problem",
+    "pipeline": "Jarvis pipeline",
+    "pipeline_failed": "Vikunja did not answer.",
+    "pipeline_setup": "Vikunja address and token are missing in the plugin settings.",
+    "status": {
+      "open": "open",
+      "work": "in progress",
+      "waiting": "waiting for an answer",
+      "review": "to review"
+    }
+  },
+  "scenes": {
+    "title": "Scenes"
+  },
+  "guests": {
+    "title": "Guests",
+    "wifi": "Wi-Fi",
+    "pairdrop": "PairDrop",
+    "qr_alt": "QR code for {{name}}",
+    "failed": "Picture not loaded",
+    "hint": "Scan the QR code with the phone camera."
+  },
+  "away": {
+    "button": "Everyone out",
+    "title": "Everyone leaving?",
+    "body": "This happens now:",
+    "go": "Everyone out",
+    "running": "Running …",
+    "open": "Still open: {{names}}",
+    "done": "Done. Have a good day!",
+    "partly": "Almost done: {{count}} step(s) did not work."
+  },
+  "notices": {
+    "title": "Notices",
+    "dismiss": "Dismiss notice “{{text}}”"
+  },
+  "auto": {
+    "title": "Light automation",
+    "auto": "Automatic",
+    "manual": "Stay on",
+    "manual_short": "stays on"
+  },
+  "climate": {
+    "title": "Heating",
+    "now": "now {{value}} °C",
+    "heating": "heating · now {{value}} °C",
+    "lower": "Cooler",
+    "raise": "Warmer"
   }
 }

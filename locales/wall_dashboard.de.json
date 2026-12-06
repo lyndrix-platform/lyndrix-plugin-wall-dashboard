@@ -15,7 +15,10 @@
     "person_home": "{{name}} ist zu Hause",
     "person_away": "{{name}} ist unterwegs",
     "enter_full": "Im Vollbild zeigen",
-    "leave_full": "Vollbild verlassen"
+    "leave_full": "Vollbild verlassen",
+    "people": "{{home}} von {{count}} zu Hause – wer ist wo?",
+    "one_open": "{{name}} offen",
+    "many_open": "{{count}} offen"
   },
   "link": {
     "server_lost": "Keine Verbindung zu Lyndrix. Wird neu aufgebaut …",
@@ -75,7 +78,10 @@
     "closing": "fährt runter",
     "do_open": "{{name}} hochfahren",
     "do_stop": "{{name}} anhalten",
-    "do_close": "{{name}} runterfahren"
+    "do_close": "{{name}} runterfahren",
+    "show_all": "Alle Rollläden zeigen",
+    "all": "Alle",
+    "none": "Es sind keine einzelnen Rollläden eingerichtet."
   },
   "calendar": {
     "title": "Kalender",
@@ -149,7 +155,13 @@
     "done": "fertig",
     "cancel": "Timer {{name}} abbrechen",
     "dismiss": "Timer {{name}} ausblenden",
-    "more": "+{{count}} weitere"
+    "more": "+{{count}} weitere",
+    "custom": "Eigene Dauer",
+    "less": "Weniger",
+    "more_time": "Mehr",
+    "go": "Start",
+    "hours": "{{hours}} h",
+    "hours_minutes": "{{hours}} h {{minutes}} min"
   },
   "tasks": {
     "title": "Aufgaben",
@@ -193,7 +205,15 @@
     "previous": "Vorheriger Titel",
     "next": "Nächster Titel",
     "play": "Wiedergabe",
-    "pause": "Pause"
+    "pause": "Pause",
+    "panel": "Medien",
+    "off": "aus",
+    "turn_on": "{{name}} einschalten",
+    "turn_off": "{{name}} ausschalten",
+    "stop": "Stopp",
+    "volume": "Lautstärke",
+    "quieter": "Leiser",
+    "louder": "Lauter"
   },
   "sensor": {
     "open": "offen",
@@ -229,7 +249,8 @@
     "network": "Keine Verbindung zum Server. Es wurde nichts geschaltet.",
     "forbidden": "Dieses Konto darf nichts schalten.",
     "not_configured": "Das Dashboard ist noch nicht eingerichtet.",
-    "generic": "Das hat nicht geklappt. Es wurde nichts geschaltet."
+    "generic": "Das hat nicht geklappt. Es wurde nichts geschaltet.",
+    "bad_option": "Diese Auswahl kennt Home Assistant nicht. Es wurde nichts geschaltet."
   },
   "forbidden": {
     "title": "Kein Zugriff auf das Dashboard",
@@ -250,5 +271,97 @@
     "valid": "Gültig: {{rooms}} Räume, {{tiles}} Kacheln, {{home_entities}} Entities auf der Startseite.",
     "more_errors": "{{count}} weitere Probleme",
     "forbidden": "Das Dashboard ist noch nicht eingerichtet. Zum Einrichten braucht das Konto die Berechtigung, die Wand-Dashboard-Konfiguration zu verwalten."
+  },
+  "house": {
+    "title": "Zuhause",
+    "open": "Zuhause-Übersicht öffnen",
+    "people": "Wer ist wo",
+    "home": "zu Hause",
+    "away": "unterwegs",
+    "unknown_place": "unbekannt",
+    "since": "seit {{when}}",
+    "openings": "Fenster und Türen"
+  },
+  "smoke": {
+    "title": "Rauchmelder",
+    "ok": "alles in Ordnung",
+    "fire": "Rauch erkannt!",
+    "offline": "nicht erreichbar",
+    "problem": {
+      "battery": "Batterie schwach",
+      "end_of_life": "Lebensdauer erreicht",
+      "fault": "Störung",
+      "self_test": "Selbsttest fehlgeschlagen",
+      "online": "offline",
+      "tamper": "Sabotage",
+      "other": "Problem"
+    },
+    "summary": {
+      "ok": "Rauchmelder: alles in Ordnung",
+      "problem": "Rauchmelder: ein Melder braucht Aufmerksamkeit",
+      "fire": "Rauchmelder: Rauch erkannt"
+    },
+    "alarm_title": "Rauchalarm",
+    "seen": "Gesehen"
+  },
+  "admin": {
+    "open": "Admin-Bereich öffnen",
+    "title": "Admin",
+    "nodes": "Server",
+    "apps": "Anwendungen",
+    "online": "online",
+    "offline": "nicht erreichbar",
+    "checking": "wird geprüft …",
+    "down": "{{count}} nicht erreichbar",
+    "all_up": "alles erreichbar",
+    "good": "in Ordnung",
+    "bad": "Problem",
+    "pipeline": "Jarvis-Pipeline",
+    "pipeline_failed": "Vikunja hat nicht geantwortet.",
+    "pipeline_setup": "Vikunja-Adresse und -Token fehlen in den Plugin-Einstellungen.",
+    "status": {
+      "open": "offen",
+      "work": "in Arbeit",
+      "waiting": "wartet auf Rückmeldung",
+      "review": "zur Abnahme"
+    }
+  },
+  "scenes": {
+    "title": "Szenen"
+  },
+  "guests": {
+    "title": "Gäste",
+    "wifi": "WLAN",
+    "pairdrop": "PairDrop",
+    "qr_alt": "QR-Code für {{name}}",
+    "failed": "Bild nicht geladen",
+    "hint": "QR-Code mit der Handykamera scannen."
+  },
+  "away": {
+    "button": "Alle weg",
+    "title": "Alle aus dem Haus?",
+    "body": "Das passiert jetzt:",
+    "go": "Alle weg",
+    "running": "Läuft …",
+    "open": "Noch offen: {{names}}",
+    "done": "Erledigt. Schönen Tag!",
+    "partly": "Fast erledigt: {{count}} Schritt(e) haben nicht geklappt."
+  },
+  "notices": {
+    "title": "Hinweise",
+    "dismiss": "Hinweis „{{text}}“ ausblenden"
+  },
+  "auto": {
+    "title": "Licht-Automatik",
+    "auto": "Automatik",
+    "manual": "Dauerlicht",
+    "manual_short": "Dauerlicht"
+  },
+  "climate": {
+    "title": "Heizung",
+    "now": "jetzt {{value}} °C",
+    "heating": "heizt · jetzt {{value}} °C",
+    "lower": "Kühler",
+    "raise": "Wärmer"
   }
 }

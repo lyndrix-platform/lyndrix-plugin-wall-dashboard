@@ -262,6 +262,10 @@ def build_plugin_router(service: WallDashboardService) -> APIRouter:
                     data["timers"] = await service.timers()
                 except Exception:
                     data["timers"] = []
+                try:
+                    data["notices"] = await service.notices()
+                except Exception:
+                    data["notices"] = []
             return _sse("snapshot", data)
 
         async def generator() -> AsyncIterator[str]:
@@ -281,8 +285,8 @@ def build_plugin_router(service: WallDashboardService) -> APIRouter:
                         continue
                     if event == "resync":
                         yield await _snapshot()
-                    elif event == "timers" and subscriber.room is not None:
-                        continue  # timers belong to the home screen
+                    elif event in ("timers", "notices") and subscriber.room is not None:
+                        continue  # timers and notices belong to the home screen
                     else:
                         yield _sse(event, data)
             finally:

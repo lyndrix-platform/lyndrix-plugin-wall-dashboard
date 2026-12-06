@@ -73,7 +73,8 @@ def initial_state(entity_id: str, now: float) -> dict[str, Any]:
         if on:
             state["a"].update(brightness=60 + seed % 190, color_temp_kelvin=2700, color_mode="color_temp")
     elif domain in ("switch", "input_boolean", "fan"):
-        state = {"s": "on" if on else "off", "a": {}}
+        # A light automation is on unless someone switched it off.
+        state = {"s": "on" if on or "auto" in entity_id else "off", "a": {}}
     elif domain == "cover":
         position = (seed % 5) * 25
         state = {"s": "closed" if position == 0 else "open", "a": {"current_position": position}}
@@ -82,7 +83,9 @@ def initial_state(entity_id: str, now: float) -> dict[str, Any]:
     elif domain == "binary_sensor":
         name = entity_id.split(".", 1)[1]
         quiet = next((c for c in ("smoke", "problem", "fault", "battery", "end_of_life") if c in name), None)
-        if quiet:
+        if "healthy" in name or "online" in name:
+            state = {"s": "on", "a": {"device_class": "connectivity"} if "online" in name else {}}
+        elif quiet:
             # A demo house is not on fire: alarms and faults start quiet.
             state = {"s": "off", "a": {"device_class": "smoke" if quiet == "smoke" else "problem"}}
         else:

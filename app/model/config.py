@@ -39,7 +39,9 @@ MAX_YAML_BYTES = 60_000
 MAX_TILES = 12
 TILE_ALL_LIGHTS = "all_lights"
 TILE_COVERS = "covers"
-RESERVED_TILES = frozenset({TILE_ALL_LIGHTS, TILE_COVERS})
+# Scenes, media, guests and the away button on one tile.
+TILE_QUICK = "quick"
+RESERVED_TILES = frozenset({TILE_ALL_LIGHTS, TILE_COVERS, TILE_QUICK})
 # Popups with their own entities, subscribed only while open (like a room).
 # The stream addresses them as "panel:<name>".
 PANEL_PREFIX = "panel:"
@@ -358,6 +360,8 @@ class NightValue(_Strict):
 class Night(_Strict):
     # Night mode is on while this entity is "on" …
     mode_entity: str | None = None
+    # … or while the house mode (header.system_mode) is one of these options …
+    system_modes: list[str] = Field(default_factory=list, max_length=8)
     # … or between these local times (both or neither).
     start: str | None = None
     end: str | None = None
@@ -555,13 +559,17 @@ class DashboardConfig(_Strict):
         known = set(ids) | RESERVED_TILES
         unknown = [t for t in self.tiles if t not in known]
         if unknown:
-            raise ValueError(f"tiles: unknown tile(s) {', '.join(unknown)} — use a room id, 'all_lights' or 'covers'")
+            raise ValueError(
+                f"tiles: unknown tile(s) {', '.join(unknown)} — use a room id, 'all_lights', 'covers' or 'quick'"
+            )
         if len(set(self.tiles)) != len(self.tiles):
             raise ValueError("tiles: a tile is listed twice")
         if TILE_ALL_LIGHTS in self.tiles and self.house.lights is None:
             raise ValueError("tiles: 'all_lights' needs house.lights")
         if TILE_COVERS in self.tiles and self.house.covers is None:
             raise ValueError("tiles: 'covers' needs house.covers")
+        if TILE_QUICK in self.tiles and not self.has_quick():
+            raise ValueError("tiles: 'quick' needs scenes, media players, guests or away")
         mode_ids = [m.id for m in self.header.modes]
         if len(set(mode_ids)) != len(mode_ids):
             raise ValueError("header.modes: duplicate mode id")
@@ -576,12 +584,28 @@ class DashboardConfig(_Strict):
             values = [o.value for o in self.header.system_mode.options]
             if len(set(values)) != len(values):
                 raise ValueError("header.system_mode.options: an option is listed twice")
+        if self.night.system_modes:
+            if not self.header.system_mode:
+                raise ValueError("night.system_modes needs header.system_mode")
+            options = {o.value for o in self.header.system_mode.options}
+            unknown = [v for v in self.night.system_modes if v not in options]
+            if unknown:
+                raise ValueError(f"night.system_modes: {', '.join(unknown)} is not a header.system_mode option")
         return self
 
     # ── Derived views ─────────────────────────────────────────────────────────
 
     def room(self, room_id: str) -> Room | None:
         return next((r for r in self.rooms if r.id == room_id), None)
+
+    def has_quick(self) -> bool:
+        """Is there anything for the quick-access tile?"""
+        return (
+            any(room.scenes for room in self.rooms)
+            or bool(self.media.players)
+            or self.guests is not None
+            or self.away is not None
+        )
 
     def default_tiles(self) -> list[str]:
         """The configured order, or every room in file order when none is set."""
@@ -593,6 +617,8 @@ class DashboardConfig(_Strict):
         tiles.extend(room.id for room in self.rooms)
         if self.house.covers:
             tiles.append(TILE_COVERS)
+        if self.has_quick():
+            tiles.append(TILE_QUICK)
         return tiles[:MAX_TILES]
 
     def home_entities(self) -> frozenset[str]:
@@ -748,6 +774,8 @@ class DashboardConfig(_Strict):
             available.add(TILE_ALL_LIGHTS)
         if self.house.covers:
             available.add(TILE_COVERS)
+        if self.has_quick():
+            available.add(TILE_QUICK)
         order = [t for t in (tile_order or []) if t in available]
         tiles = (order or self.default_tiles())[:MAX_TILES]
         rules = self.action_rules()

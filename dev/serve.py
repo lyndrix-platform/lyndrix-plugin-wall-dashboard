@@ -34,7 +34,13 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.api.router import PERM_MANAGE, PERM_READ, PERM_WRITE, build_plugin_router  # noqa: E402
-from app.logic.service import CONFIG_CHANGED_TOPIC, TIMERS_CHANGED_TOPIC, WallDashboardService  # noqa: E402
+from app.logic.demo import DemoBackend  # noqa: E402
+from app.logic.service import (  # noqa: E402
+    CONFIG_CHANGED_TOPIC,
+    NOTICES_CHANGED_TOPIC,
+    TIMERS_CHANGED_TOPIC,
+    WallDashboardService,
+)
 from app.model import database  # noqa: E402
 from dev.fake_jarvis import PREVIEW_TOKENS, FakeJarvis  # noqa: E402
 
@@ -66,8 +72,11 @@ class PreviewCtx:
     def emit(self, topic: str, payload: dict, cluster: bool = False) -> None:
         # The core's bus hands a plugin its own events back; the preview does
         # what entrypoint.py does with them.
-        if topic == TIMERS_CHANGED_TOPIC:
-            task = asyncio.get_running_loop().create_task(self._service.broadcast_timers())
+        if topic in (TIMERS_CHANGED_TOPIC, NOTICES_CHANGED_TOPIC):
+            job = (
+                self._service.broadcast_timers() if topic == TIMERS_CHANGED_TOPIC else self._service.broadcast_notices()
+            )
+            task = asyncio.get_running_loop().create_task(job)
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
         elif topic == CONFIG_CHANGED_TOPIC:
@@ -77,16 +86,20 @@ class PreviewCtx:
         return dict(self._settings)
 
 
+PREVIEW_NOTIFY_TOKEN = "preview-notify-token-not-real"  # noqa: S105 — local preview only, not a secret
+
+
 def build_app(*, configured: bool, role: str, jarvis: FakeJarvis | None = None, port: int = 8765) -> FastAPI:
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     event.listen(engine, "connect", lambda conn, _rec: conn.execute("PRAGMA foreign_keys=ON"))
     database.db_instance = SimpleNamespace(engine=engine, SessionLocal=sessionmaker(bind=engine), is_connected=True)
 
     service = WallDashboardService()
-    settings = {}
+    # The webhook works in the preview too: curl -H "Authorization: Bearer <this>" …/notify
+    settings: dict[str, str] = {"notify_token": PREVIEW_NOTIFY_TOKEN}
     if jarvis is not None:
         # Plain ws:// is accepted for a loopback host only (app/logic/jarvis.py).
-        settings = {
+        settings |= {
             "jarvis_url": f"ws://127.0.0.1:{port}/jarvis/{{client}}",
             "jarvis_tokens": ", ".join(f"{c}={t}" for c, t in PREVIEW_TOKENS.items()),
         }
@@ -111,6 +124,15 @@ def build_app(*, configured: bool, role: str, jarvis: FakeJarvis | None = None, 
     app.include_router(build_plugin_router(service), prefix=f"/api/plugins/{PLUGIN_ID}")
     if jarvis is not None:
         app.include_router(jarvis.router())
+
+    @app.post("/dev/state/{entity_id}")
+    async def set_state(entity_id: str, state: str) -> dict:
+        """Change a demo entity by hand (a smoke detector going off, a window opening)."""
+        backend = service.backend
+        if not isinstance(backend, DemoBackend):
+            raise HTTPException(status_code=409, detail="no demo backend running — open the dashboard first")
+        backend._change(entity_id, state)
+        return {"entity_id": entity_id, "state": state}
 
     @app.get("/", response_class=HTMLResponse)
     async def page() -> str:

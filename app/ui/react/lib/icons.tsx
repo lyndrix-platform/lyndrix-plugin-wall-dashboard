@@ -12,6 +12,8 @@ import {
   Minimize, Monitor, Moon, MoonStar, Pause, Play, Plug, Power, Radar, Server, Settings, Shield, ShieldAlert,
   ShieldCheck, ShowerHead, SkipBack, SkipForward, SlidersHorizontal, Sofa, Speaker, Square, Sun, Sunset, Thermometer, Timer, Trash2,
   TreePine, Tv, Utensils, Warehouse, WashingMachine, WifiOff, Wind, Wrench, X, Zap,
+  Bell, CircleCheck, Cpu, Flame, HardDrive, LayoutGrid, LogOut, Minus, Music, Plus, QrCode, Share2, Sparkles,
+  TriangleAlert, Users, Volume2, Wifi, Workflow,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -37,6 +39,11 @@ const ICONS: Record<string, LucideIcon> = {
   skip_previous: SkipBack, skip_next: SkipForward, check: Check, error: CircleAlert, wifi_off: WifiOff,
   progress: LoaderCircle, fullscreen: Maximize, fullscreen_exit: Minimize, mic: Mic, mic_off: MicOff, settings: Settings,
   verified_user: ShieldCheck, gpp_maybe: ShieldAlert, circle: Circle,
+  remove: Minus, add: Plus, logout: LogOut, apps: LayoutGrid, groups: Users, check_circle: CircleCheck,
+  warning: TriangleAlert, notifications: Bell,
+  // house status, media, guests, admin
+  local_fire_department: Flame, auto_mode: Sparkles, music_note: Music, volume_up: Volume2, qr_code: QrCode,
+  wifi: Wifi, share: Share2, memory: Cpu, storage: HardDrive, account_tree: Workflow, folder: HardDrive,
   // weather
   cloud: Cloud, partly_cloudy: CloudSun, rainy: CloudRain, snowy: CloudSnow, foggy: CloudFog,
   thunderstorm: CloudLightning, air: Wind,

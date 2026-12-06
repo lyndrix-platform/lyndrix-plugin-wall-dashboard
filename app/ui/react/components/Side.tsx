@@ -12,6 +12,14 @@ import { serverNow, setTimers, useTicking, useTimers } from '../lib/store'
 
 const TASKS_REFRESH_MS = 5 * 60 * 1000
 const PRESET_MINUTES = [5, 10, 15, 30]
+const MAX_CUSTOM_MINUTES = 24 * 60
+
+/** Steps of the custom timer: fine at first, coarser for long ones. */
+function stepMinutes(value: number, up: boolean): number {
+  const at = up ? value : value - 1
+  const step = at < 10 ? 1 : at < 60 ? 5 : at < 180 ? 15 : 60
+  return Math.min(MAX_CUSTOM_MINUTES, Math.max(1, value + (up ? step : -step)))
+}
 const MAX_TIMERS_SHOWN = 3
 const MAX_TASKS_SHOWN = 6
 // The server lists a finished timer for ten minutes; the tablet drops it on
@@ -124,14 +132,29 @@ function TimerRow({ timer }: { timer: TimerItem }) {
   )
 }
 
+function durationText(minutes: number, t: (key: string, options?: Record<string, unknown>) => string): string {
+  if (minutes < 60) return t('timers.preset', { minutes })
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest ? t('timers.hours_minutes', { hours, minutes: rest }) : t('timers.hours', { hours })
+}
+
 function TimersCard({ client, room }: { client: string | null; room: string | null }) {
   const { t } = useTranslation('wall_dashboard')
   const timers = useTimers()
   const [starting, setStarting] = React.useState(false)
+  // Own duration: null = the presets show, a number = the stepper shows.
+  const [custom, setCustom] = React.useState<number | null>(null)
   const start = (minutes: number) => {
     setStarting(true)
+    setCustom(null)
     api
-      .createTimer(t('timers.preset_label', { minutes }), minutes * 60, client, room)
+      .createTimer(
+        minutes < 60 ? t('timers.preset_label', { minutes }) : durationText(minutes, t),
+        minutes * 60,
+        client,
+        room,
+      )
       // The stream delivers the new list too; this only makes the tap feel instant.
       .then(({ timer }) => setTimers([...timers.filter((item) => item.id !== timer.id), timer].sort((a, b) => a.ends_at - b.ends_at)))
       .catch((err) => showToast(errorKey(err)))
@@ -147,13 +170,34 @@ function TimersCard({ client, room }: { client: string | null; room: string | nu
       </h3>
       {shown.map((timer) => <TimerRow key={timer.id} timer={timer} />)}
       {shown.length === 0 && <div className="wd-quiet">{t('timers.empty')}</div>}
-      <div className="wd-presets" role="group" aria-label={t('timers.start')}>
-        {PRESET_MINUTES.map((minutes) => (
-          <button key={minutes} type="button" className="wd-preset wd-press wd-num" disabled={starting} onClick={() => start(minutes)}>
-            {t('timers.preset', { minutes })}
+      {custom === null ? (
+        <div className="wd-presets wd-presets--5" role="group" aria-label={t('timers.start')}>
+          {PRESET_MINUTES.map((minutes) => (
+            <button key={minutes} type="button" className="wd-preset wd-press wd-num" disabled={starting} onClick={() => start(minutes)}>
+              {t('timers.preset', { minutes })}
+            </button>
+          ))}
+          <button type="button" className="wd-preset wd-press" disabled={starting} aria-label={t('timers.custom')} onClick={() => setCustom(20)}>
+            <Icon name="add" size={18} />
           </button>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div className="wd-presets wd-stepper" role="group" aria-label={t('timers.custom')}>
+          <button type="button" className="wd-preset wd-press" aria-label={t('timers.less')} disabled={custom <= 1} onClick={() => setCustom(stepMinutes(custom, false))}>
+            <Icon name="remove" size={18} />
+          </button>
+          <output className="wd-stepper__v wd-num" aria-live="polite">{durationText(custom, t)}</output>
+          <button type="button" className="wd-preset wd-press" aria-label={t('timers.more_time')} disabled={custom >= MAX_CUSTOM_MINUTES} onClick={() => setCustom(stepMinutes(custom, true))}>
+            <Icon name="add" size={18} />
+          </button>
+          <button type="button" className="wd-preset wd-preset--go wd-press" disabled={starting} onClick={() => start(custom)}>
+            {t('timers.go')}
+          </button>
+          <button type="button" className="wd-preset wd-press" aria-label={t('common.close')} onClick={() => setCustom(null)}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

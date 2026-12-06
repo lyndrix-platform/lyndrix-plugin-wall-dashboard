@@ -139,7 +139,13 @@
 .wd-bar {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
+}
+/* Time, date and weather keep their width; the chips give way first. */
+.wd-bar > .wd-clock,
+.wd-bar > .wd-date,
+.wd-bar > .wd-wx {
+  flex: none;
 }
 .wd-clock {
   font-size: 44px;
@@ -1679,6 +1685,791 @@
   font-size: 17px;
 }
 
+/* ── Header: house mode, people, shield, chips ──────────────────────────── */
+.wd-bar__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.wd-bar__end .wd-modes {
+  margin-left: 0;
+}
+/* Inactive house modes are icons; the active one says its name. */
+.wd-root button.wd-mode--icon {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+.wd-mode--other {
+  color: var(--wd-warn);
+}
+/* A toggle next to the house mode sits in its own pill. */
+.wd-root button.wd-toggle {
+  background: var(--wd-glass);
+  border: 1px solid var(--wd-soft);
+  min-height: 52px;
+}
+.wd-root button.wd-toggle.wd-mode--icon {
+  width: 52px;
+}
+.wd-root button.wd-toggle--on {
+  color: var(--wd-ink);
+  background: color-mix(in srgb, var(--wd-acc3) 22%, transparent);
+  border-color: color-mix(in srgb, var(--wd-acc3) 45%, transparent);
+}
+.wd-toggle--on svg {
+  color: #c4b5fd;
+}
+.wd-root button.wd-who {
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  border-radius: 999px;
+}
+.wd-hchips {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.wd-root button.wd-hchip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  max-width: 240px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  background: var(--wd-glass);
+  border: 1px solid var(--wd-soft);
+  white-space: nowrap;
+}
+.wd-hchip svg {
+  color: var(--wd-acc);
+}
+.wd-root button.wd-hchip--warn {
+  background: color-mix(in srgb, var(--wd-warn) 12%, transparent);
+  border-color: color-mix(in srgb, var(--wd-warn) 38%, transparent);
+}
+.wd-hchip--warn svg {
+  color: var(--wd-warn);
+}
+.wd-root button.wd-hchip--ok {
+  border-color: color-mix(in srgb, var(--wd-ok) 38%, transparent);
+}
+.wd-hchip--ok svg {
+  color: var(--wd-ok);
+}
+.wd-root button.wd-hchip--down {
+  background: color-mix(in srgb, var(--wd-down) 14%, transparent);
+  border-color: color-mix(in srgb, var(--wd-down) 45%, transparent);
+}
+.wd-hchip--down svg {
+  color: var(--wd-down);
+}
+.wd-hchip__n {
+  flex: none;
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.wd-av--sm {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+  flex: none;
+}
+
+/* ── Tiles: smoke badge, manual light, quick access ─────────────────────── */
+.wd-tile__st--row {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wd-tbadge {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.wd-tbadge--ok {
+  color: var(--wd-ok);
+  background: color-mix(in srgb, var(--wd-ok) 14%, transparent);
+}
+.wd-tbadge--problem {
+  color: var(--wd-warn);
+  background: color-mix(in srgb, var(--wd-warn) 16%, transparent);
+}
+.wd-tbadge--fire {
+  color: #fff;
+  background: var(--wd-down);
+}
+.wd-manual {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--wd-lamp);
+}
+.wd-root .wd-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+/* Tiles pass taps to their open button; this tile has only its own buttons. */
+.wd-root .wd-tile.wd-quick > button.wd-quick__b {
+  pointer-events: auto;
+}
+.wd-quick--1,
+.wd-quick--2 {
+  grid-template-rows: minmax(0, 1fr);
+}
+.wd-quick--1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wd-root .wd-quick--3 > :last-child {
+  grid-column: 1 / -1;
+}
+.wd-root button.wd-quick__b {
+  border-radius: 13px;
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.2;
+  padding: 0 4px;
+  text-align: center;
+}
+.wd-quick__b svg {
+  color: var(--wd-acc);
+}
+.wd-root button.wd-quick__b--away {
+  background: color-mix(in srgb, var(--wd-acc3) 12%, transparent);
+  border-color: color-mix(in srgb, var(--wd-acc3) 30%, transparent);
+}
+.wd-quick__b--away svg {
+  color: #c4b5fd;
+}
+
+/* ── Sheets: house-wide popups ──────────────────────────────────────────── */
+.wd-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: 684px;
+  border-radius: 26px;
+  background: var(--wd-surface);
+  border: 1px solid var(--wd-bd);
+  box-shadow: 0 30px 80px -10px #000;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  animation: wd-fade 0.22s var(--wd-ease);
+}
+.wd-sheet--wide {
+  width: 1140px;
+}
+.wd-sheet--mid {
+  width: 720px;
+}
+.wd-sheet__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.wd-sheet__head h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.wd-sheet__ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--wd-acc);
+  background: color-mix(in srgb, var(--wd-acc) 10%, transparent);
+}
+.wd-sheet__head .wd-x {
+  margin-left: auto;
+}
+.wd-sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wd-sheet__acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  color: var(--wd-muted);
+  font-size: 14px;
+}
+.wd-sheet__acts span {
+  margin-right: 4px;
+}
+.wd-root .wd-sheet__acts button.wd-chipbtn {
+  flex: none;
+  width: 52px;
+}
+.wd-chip--ok {
+  color: var(--wd-ok);
+}
+.wd-chip--down {
+  color: var(--wd-down);
+  background: color-mix(in srgb, var(--wd-down) 12%, transparent);
+}
+.wd-sec {
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--wd-ink) 3%, transparent);
+  border: 1px solid var(--wd-soft);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.wd-cols3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+/* One line of a list: icon, name, value, and a quiet detail at the end. */
+.wd-hrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 0;
+  font-size: 15px;
+}
+.wd-hrow + .wd-hrow {
+  border-top: 1px solid var(--wd-soft);
+}
+.wd-hrow > svg {
+  color: var(--wd-muted);
+}
+.wd-hrow__t {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.wd-hrow__t b {
+  display: block;
+  font-weight: 600;
+}
+.wd-hrow__v {
+  display: block;
+  font-size: 14px;
+  color: var(--wd-muted);
+}
+.wd-hrow small {
+  margin-left: auto;
+  flex: none;
+  font-size: 13px;
+  color: var(--wd-muted);
+  white-space: nowrap;
+}
+.wd-hrow .wd-mini {
+  margin-left: 4px;
+}
+.wd-hrow--away .wd-hrow__t b {
+  color: var(--wd-muted);
+}
+.wd-hrow--ok > svg {
+  color: var(--wd-ok);
+}
+.wd-hrow--warn > svg,
+.wd-hrow--warn .wd-hrow__v {
+  color: var(--wd-warn);
+}
+.wd-hrow--down > svg,
+.wd-hrow--down .wd-hrow__v {
+  color: var(--wd-down);
+}
+
+/* Covers */
+.wd-cvs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.wd-cv {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--wd-ink) 3%, transparent);
+  border: 1px solid var(--wd-soft);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wd-cv--bad {
+  border-color: color-mix(in srgb, var(--wd-down) 35%, transparent);
+}
+.wd-cv__top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.wd-cv__top b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.wd-cv__top span {
+  display: block;
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.wd-shutter--mini {
+  flex: none;
+  width: 40px;
+  height: 48px;
+  border-radius: 9px;
+}
+.wd-cv__btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-root .wd-cv__btns button {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+  display: grid;
+  place-items: center;
+}
+
+/* Scenes */
+.wd-scgroups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.wd-scgroup {
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--wd-ink) 3%, transparent);
+  border: 1px solid var(--wd-soft);
+  padding: 10px 12px 12px;
+}
+.wd-scgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-root button.wd-sc--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 12px;
+}
+
+/* Media */
+.wd-pls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.wd-pl {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--wd-ink) 3%, transparent);
+  border: 1px solid var(--wd-soft);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wd-pl--on {
+  border-color: var(--wd-bd);
+}
+.wd-pl__top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.wd-pl__top b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.wd-pl__top span {
+  display: block;
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.wd-pl__top .wd-mini {
+  margin-left: auto;
+}
+.wd-pl__ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--wd-muted);
+  background: var(--wd-faint);
+}
+.wd-pl--on .wd-pl__ic {
+  color: var(--wd-acc);
+  background: color-mix(in srgb, var(--wd-acc) 12%, transparent);
+}
+.wd-pl--off .wd-pl__top b {
+  color: var(--wd-muted);
+}
+.wd-root button.wd-mini--on {
+  color: var(--wd-ok);
+}
+.wd-pl__ctl {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.wd-root .wd-pl__ctl button {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.wd-pl__vol {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wd-pl__vol b {
+  width: 34px;
+  text-align: center;
+  font-size: 15px;
+}
+
+/* Guests */
+.wd-qrs {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  padding-top: 4px;
+}
+.wd-qr {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.wd-qr__img {
+  width: 260px;
+  height: 260px;
+  border-radius: 18px;
+  background: #fff;
+  padding: 14px;
+  display: grid;
+  place-items: center;
+}
+.wd-qr__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.wd-qr__img .wd-quiet {
+  color: #445;
+}
+.wd-qr figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.wd-qr figcaption svg {
+  color: var(--wd-acc);
+}
+.wd-qrs__note {
+  text-align: center;
+  margin: 0;
+}
+
+/* Away */
+.wd-dialog--away {
+  width: 480px;
+}
+.wd-warnbox {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--wd-warn) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wd-warn) 35%, transparent);
+}
+.wd-warnbox svg {
+  color: var(--wd-warn);
+  margin-top: 1px;
+}
+.wd-steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Admin */
+.wd-admin {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.wd-admin__col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wd-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--wd-muted);
+}
+.wd-dot--up {
+  background: var(--wd-ok);
+}
+.wd-dot--down {
+  background: var(--wd-down);
+}
+.wd-dot--wait {
+  background: var(--wd-soft);
+}
+.wd-hrow--plain > svg {
+  color: var(--wd-muted);
+}
+.wd-temp {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--wd-muted);
+  flex: none;
+}
+.wd-warnt {
+  color: var(--wd-warn);
+}
+.wd-root .wd-bad {
+  color: var(--wd-down);
+}
+.wd-root .wd-ok {
+  color: var(--wd-ok);
+}
+.wd-kvrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 15px;
+  color: var(--wd-muted);
+}
+.wd-kvrow + .wd-kvrow {
+  border-top: 1px solid var(--wd-soft);
+}
+.wd-kvrow b {
+  color: var(--wd-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wd-ptask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 9px;
+  padding: 8px 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.wd-ptask + .wd-ptask {
+  border-top: 1px solid var(--wd-soft);
+}
+.wd-ptask svg {
+  grid-row: 1 / 3;
+  margin-top: 1px;
+  color: var(--wd-muted);
+}
+.wd-ptask small {
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.wd-ptask--waiting svg,
+.wd-ptask--waiting small {
+  color: var(--wd-warn);
+}
+.wd-ptask--work svg,
+.wd-ptask--work small {
+  color: var(--wd-acc);
+}
+.wd-ptask--review svg,
+.wd-ptask--review small {
+  color: var(--wd-ok);
+}
+
+/* ── Room popup: automation, thermostat ─────────────────────────────────── */
+.wd-seg--auto {
+  margin: 0 0 0 8px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--wd-faint);
+}
+.wd-root .wd-seg--auto button.wd-segbtn {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  background: none;
+}
+.wd-root .wd-seg--auto button.wd-segbtn--on {
+  background: color-mix(in srgb, var(--wd-acc) 15%, transparent);
+}
+.wd-root .wd-seg--auto button.wd-segbtn--lamp {
+  background: color-mix(in srgb, var(--wd-lamp) 18%, transparent);
+}
+.wd-segbtn--lamp svg {
+  color: var(--wd-lamp);
+}
+.wd-clim--heat .wd-media__art {
+  color: var(--wd-night);
+}
+.wd-clim__t {
+  min-width: 64px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* ── Timer: own duration ────────────────────────────────────────────────── */
+.wd-presets--5 {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+}
+.wd-stepper {
+  grid-template-columns: 44px minmax(0, 1fr) 44px auto 44px;
+  align-items: center;
+}
+.wd-stepper__v {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wd-root button.wd-preset {
+  display: grid;
+  place-items: center;
+}
+.wd-root button.wd-preset--go {
+  padding: 0 14px;
+  background: var(--wd-acc);
+  border-color: var(--wd-acc);
+  color: var(--wd-on-acc);
+  font-weight: 600;
+}
+
+/* ── Toast that reports success ─────────────────────────────────────────── */
+.wd-toast--ok {
+  border-color: color-mix(in srgb, var(--wd-ok) 45%, transparent);
+}
+.wd-toast--ok svg {
+  color: var(--wd-ok);
+}
+
+/* ── Smoke alarm: the whole screen ──────────────────────────────────────── */
+.wd-fire {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  color: #fff;
+  background: #5a0b0b;
+  animation: wd-fade 0.2s var(--wd-ease);
+}
+.wd-fire__glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, #d92d2d 0, transparent 62%);
+  animation: wd-pulse 1.2s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.wd-fire > :not(.wd-fire__glow) {
+  position: relative;
+}
+.wd-fire h2 {
+  margin: 0;
+  font-size: 64px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.wd-fire p {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 500;
+}
+.wd-root .wd-fire button.wd-btn {
+  flex: none;
+  margin-top: 18px;
+  min-width: 240px;
+  min-height: 64px;
+  font-size: 20px;
+  color: #5a0b0b;
+  background: #fff;
+  border-color: #fff;
+}
+@keyframes wd-pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wd-root *,
   .wd-root *::before,
@@ -1688,7 +2479,8 @@
   }
   /* An endless alternating drift at 0.01 ms would flicker: hold it still. */
   .wd-aura i,
-  .wd-orb::after {
+  .wd-orb::after,
+  .wd-fire__glow {
     animation: none !important;
   }
 }

@@ -17,7 +17,25 @@ def test_example_is_valid_and_fits_one_screen(config):
     assert len(config.rooms) == 10
     assert len(config.default_tiles()) == 12
     assert config.default_tiles()[0] == "all_lights"
-    assert config.default_tiles()[-1] == "covers"
+    assert config.default_tiles()[-2:] == ["covers", "quick"]
+
+
+def test_night_follows_house_mode_options_only(example_yaml):
+    import yaml
+
+    data = yaml.safe_load(example_yaml)
+    data["night"]["system_modes"] = ["Party"]
+    assert "not a header.system_mode option" in errors_of(yaml.safe_dump(data, allow_unicode=True))
+    data["night"]["system_modes"] = ["Schlafen"]
+    del data["header"]["system_mode"]
+    data["rooms"] = [
+        {**r, "scenes": [{k: v for k, v in sc.items()} for sc in r.get("scenes", [])]} for r in data["rooms"]
+    ]
+    assert "needs header.system_mode" in errors_of(yaml.safe_dump(data, allow_unicode=True))
+
+
+def test_quick_tile_needs_something_to_show():
+    assert "'quick' needs" in errors_of(MINIMAL + "tiles: [quick]\n")
 
 
 def test_minimal_config_has_no_entities():

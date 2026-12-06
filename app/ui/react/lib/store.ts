@@ -5,7 +5,7 @@
 // entity ids it draws; the store hands out a new object only for an entity
 // that actually changed, so React's bail-out does the rest.
 import * as React from 'react'
-import type { EntityDelta, EntityState, LinkStatus, Snapshot, TimerItem } from './api'
+import type { EntityDelta, EntityState, LinkStatus, NoticeItem, Snapshot, TimerItem } from './api'
 import { API_BASE, api } from './api'
 
 type Listener = () => void
@@ -70,6 +70,7 @@ export interface LinkState {
 }
 const link = new ValueStore<LinkState>({ connection: 'connecting', ha: null })
 const timers = new ValueStore<TimerItem[]>([])
+const notices = new ValueStore<NoticeItem[]>([])
 /** Bumped when the server says the configuration changed. */
 const configVersion = new ValueStore<string | null>(null)
 
@@ -111,8 +112,31 @@ export function useBusy(id: string | null | undefined): boolean {
   return React.useSyncExternalStore(subscribe, id ? () => busy.get(id) === true : () => false)
 }
 
+/**
+ * One value derived from several entities (how many windows are open, is a
+ * smoke detector firing). Re-renders only when the derived value changes,
+ * so `compute` returns a string, number or boolean.
+ */
+export function useSelect<T extends string | number | boolean>(
+  ids: readonly string[],
+  compute: (get: (id: string) => EntityState | undefined) => T,
+): T {
+  const key = ids.join('|')
+  const subscribe = React.useCallback(
+    (l: Listener) => {
+      const offs = key ? key.split('|').map((id) => entities.subscribe(id, l)) : []
+      return () => offs.forEach((off) => off())
+    },
+    [key],
+  )
+  const ref = React.useRef(compute)
+  ref.current = compute
+  return React.useSyncExternalStore(subscribe, () => ref.current(entities.get))
+}
+
 export const useLink = (): LinkState => React.useSyncExternalStore(link.subscribe, link.get)
 export const useTimers = (): TimerItem[] => React.useSyncExternalStore(timers.subscribe, timers.get)
+export const useNotices = (): NoticeItem[] => React.useSyncExternalStore(notices.subscribe, notices.get)
 export const useConfigVersion = (): string | null => React.useSyncExternalStore(configVersion.subscribe, configVersion.get)
 
 const BUSY_TIMEOUT_MS = 4000
@@ -122,6 +146,7 @@ export function markBusy(id: string) {
 }
 export const clearBusy = (id: string) => busy.set(id, undefined)
 export const setTimers = (list: TimerItem[]) => timers.set(list)
+export const dropNotice = (id: number) => notices.set(notices.get().filter((notice) => notice.id !== id))
 export const readEntity = (id: string) => entities.get(id)
 
 // ─── Clock ticks ──────────────────────────────────────────────────────────────
@@ -257,6 +282,7 @@ export class Stream {
       if (this.isHome) {
         link.set({ connection: 'open', ha: snapshot.status })
         if (snapshot.timers) timers.set(snapshot.timers)
+        if (snapshot.notices) notices.set(snapshot.notices)
         if (snapshot.etag) configVersion.set(snapshot.etag)
       }
     })
@@ -272,6 +298,9 @@ export class Stream {
     on<{ now: number; timers: TimerItem[] }>('timers', (payload) => {
       setServerNow(payload.now)
       timers.set(payload.timers)
+    })
+    on<{ notices: NoticeItem[] }>('notices', (payload) => {
+      if (this.isHome) notices.set(payload.notices)
     })
     on<{ etag: string | null }>('config', (payload) => {
       if (this.isHome && payload.etag) configVersion.set(payload.etag)
