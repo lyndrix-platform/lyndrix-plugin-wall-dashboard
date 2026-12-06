@@ -3,6 +3,26 @@
 Alle nennenswerten Änderungen an diesem Plugin. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Version entspricht der `version` im Manifest.
 
+## [0.2.0] - 2026-12-06
+
+### Behoben
+- Ein Tablet, das beim Speichern einer neuen Konfiguration verbunden blieb, filterte weiter auf die Entities der
+  alten Konfiguration: Nur Entities, die in beiden vorkamen, zeigten einen Zustand, alle anderen „nicht
+  erreichbar“. Offene Streams übernehmen jetzt die neue Entity-Liste und erhalten einen frischen Snapshot.
+- Kalendereinträge, die in zwei Kalendern stehen, erscheinen nur noch einmal.
+- Die Uhrzeitspalte im Kalender war für „10:30 AM“ zu schmal; Uhrzeit und Titel überlagerten sich.
+
+### Hinzugefügt
+- Farbsteuerung: Lampen mit Farbunterstützung bekommen im Lichtpanel einen Reiter „Farbe“ mit Farbrad
+  (`@uiw/react-color-wheel`) und sechs Vorgaben. Jede dimmbare Einzellampe lässt sich über ihr Regler-Symbol ins
+  Panel holen. Farbige Lampen färben Regler, Panelrand und Kachel.
+- Lebendiger Hintergrund: drei langsam wandernde Lichtfelder, deren Farben dem Hausmodus oder der Tageszeit folgen.
+- Demo-Backend: jede zweite Lampe kann Farben, `rgb_color` und `color_temp_kelvin` setzen `color_mode`.
+
+### Geändert
+- Der Kalender steht in der Seitenspalte unter den Timern, als Agenda nach Tagen gruppiert. Die Infoleiste zeigt
+  Strom, Geräte und Saugroboter.
+
 ## [0.1.0] - 2026-12-06
 
 Erster Entwicklungsstand. Noch nicht gegen ein echtes Home Assistant und nicht in einem laufenden Core

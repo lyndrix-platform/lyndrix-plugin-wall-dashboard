@@ -1,48 +1,10 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DashboardConfig, EntityRef } from '../lib/api'
-import { api } from '../lib/api'
 import { canDo, runAction } from '../lib/actions'
-import { eventWhen, isOn, isUnavailable, num } from '../lib/format'
+import { isOn, isUnavailable, num } from '../lib/format'
 import { Icon } from '../lib/icons'
-import { usePolled } from '../lib/polling'
 import { useBusy, useEntity } from '../lib/store'
-
-const CALENDAR_REFRESH_MS = 10 * 60 * 1000
-
-function WasteRow({ entity }: { entity: string }) {
-  const { t } = useTranslation('wall_dashboard')
-  const state = useEntity(entity)
-  if (isUnavailable(state) || !state!.s) return null
-  return (
-    <div className="wd-ev wd-live">
-      <b>{t('calendar.waste')}</b>
-      <span className="wd-clip">{state!.s}</span>
-    </div>
-  )
-}
-
-function CalendarCard({ card }: { card: NonNullable<DashboardConfig['strip']['calendar']> }) {
-  const { t, i18n } = useTranslation('wall_dashboard')
-  const { data, failed } = usePolled(api.calendar, CALENDAR_REFRESH_MS, card.entities.length > 0)
-  const rows = card.waste ? 3 : 4
-  const events = data?.events.slice(0, rows) ?? []
-  return (
-    <div className="wd-card">
-      <h3 className="wd-card__h"><Icon name="calendar_month" size={18} />{t('calendar.title')}</h3>
-      {events.map((event, index) => (
-        <div className="wd-ev" key={`${event.start}-${index}`}>
-          <b className="wd-num">{eventWhen(event.start, event.all_day, i18n.language, t('calendar.today'))}</b>
-          <span className="wd-clip">{event.summary}</span>
-        </div>
-      ))}
-      {events.length === 0 && card.entities.length > 0 && (
-        <div className="wd-quiet">{t(data ? 'calendar.empty' : failed ? 'calendar.failed' : 'common.loading', { days: card.days })}</div>
-      )}
-      {card.waste && <WasteRow entity={card.waste} />}
-    </div>
-  )
-}
 
 function EnergyCard({ card }: { card: NonNullable<DashboardConfig['strip']['energy']> }) {
   const { t, i18n } = useTranslation('wall_dashboard')
@@ -135,9 +97,9 @@ function VacuumsCard({ vacuums }: { vacuums: EntityRef[] }) {
 
 export const Strip = React.memo(function Strip({ config }: { config: DashboardConfig }) {
   const { t } = useTranslation('wall_dashboard')
-  const { calendar, energy, devices, vacuums } = config.strip
+  // The calendar lives in the side column (Calendar.tsx).
+  const { energy, devices, vacuums } = config.strip
   const cards: React.ReactNode[] = []
-  if (calendar) cards.push(<CalendarCard key="calendar" card={calendar} />)
   if (energy) cards.push(<EnergyCard key="energy" card={energy} />)
   if (devices.length) {
     cards.push(
@@ -149,7 +111,7 @@ export const Strip = React.memo(function Strip({ config }: { config: DashboardCo
   }
   if (vacuums.length) cards.push(<VacuumsCard key="vacuums" vacuums={vacuums} />)
   if (!cards.length) return null
-  // Fewer cards than four share the width evenly instead of leaving a hole.
-  const columns = cards.length === 4 ? undefined : { gridTemplateColumns: `repeat(${cards.length}, minmax(0, 1fr))` }
+  // Fewer cards than three share the width evenly instead of leaving a hole.
+  const columns = cards.length === 3 ? undefined : { gridTemplateColumns: `repeat(${cards.length}, minmax(0, 1fr))` }
   return <section className="wd-strip" style={columns}>{cards}</section>
 })

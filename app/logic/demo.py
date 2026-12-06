@@ -56,7 +56,9 @@ def initial_state(entity_id: str, now: float) -> dict[str, Any]:
     on = seed % 3 == 0
     state: dict[str, Any]
     if domain == "light":
-        state = {"s": "on" if on else "off", "a": {"supported_color_modes": ["color_temp"]}}
+        # Every other lamp can show colours as well, like a mixed real house.
+        modes = ["color_temp", "hs"] if seed % 2 == 0 else ["color_temp"]
+        state = {"s": "on" if on else "off", "a": {"supported_color_modes": modes}}
         if on:
             state["a"].update(brightness=60 + seed % 190, color_temp_kelvin=2700, color_mode="color_temp")
     elif domain in ("switch", "input_boolean", "fan"):
@@ -173,9 +175,11 @@ class DemoBackend:
                     attrs["brightness"] = round(data["brightness_pct"] * 2.55)
                 elif "brightness" not in current["a"]:
                     attrs["brightness"] = 200
-                for key in ("color_temp_kelvin", "rgb_color"):
-                    if key in data:
-                        attrs[key] = data[key]
+                # Home Assistant reports which of the two the lamp now shows.
+                if "color_temp_kelvin" in data:
+                    attrs.update(color_temp_kelvin=data["color_temp_kelvin"], color_mode="color_temp")
+                if "rgb_color" in data:
+                    attrs.update(rgb_color=list(data["rgb_color"]), color_mode="hs")
                 self._change(entity_id, "on", **attrs)
             else:
                 self._change(entity_id, "on")

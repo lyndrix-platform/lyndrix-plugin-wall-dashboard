@@ -6,6 +6,7 @@ import { Header } from './components/Header'
 import { Night } from './components/Night'
 import { RoomPopup } from './components/RoomPopup'
 import { Setup } from './components/Setup'
+import { Aura } from './components/Aura'
 import { Side } from './components/Side'
 import { Strip } from './components/Strip'
 import { Tiles } from './components/Tiles'
@@ -208,6 +209,7 @@ function Dashboard({
   if (showNight) return <Night config={config} onWake={wake} />
   return (
     <>
+      <Aura config={config} />
       <Header config={config} full={full} kiosk={kiosk} onToggleFull={onToggleFull} onSetup={compact ? null : onSetup} />
       <main ref={main} className={`wd-main${stale ? ' wd-stale' : ''}`}>
         <div className="wd-left">

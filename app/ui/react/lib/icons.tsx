@@ -10,7 +10,7 @@ import {
   Hammer,
   House, Info, Lamp, LampCeiling, LampFloor, Laptop, Lightbulb, ListChecks, LoaderCircle, Lock, Maximize, MicOff,
   Minimize, Monitor, Moon, MoonStar, Pause, Play, Plug, Power, Radar, Server, Settings, Shield, ShieldAlert,
-  ShieldCheck, ShowerHead, SkipBack, SkipForward, Sofa, Speaker, Square, Sun, Sunset, Thermometer, Timer, Trash2,
+  ShieldCheck, ShowerHead, SkipBack, SkipForward, SlidersHorizontal, Sofa, Speaker, Square, Sun, Sunset, Thermometer, Timer, Trash2,
   TreePine, Tv, Utensils, Warehouse, WashingMachine, WifiOff, Wind, Wrench, X, Zap,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -23,7 +23,7 @@ const ICONS: Record<string, LucideIcon> = {
   shower: ShowerHead, construction: Wrench, handyman: Hammer, local_laundry_service: WashingMachine,
   deck: Flower2, balcony: Flower2, fence: Fence, window: Grid2x2, yard: TreePine, garage: Warehouse, directions_car: Car, dns: Server,
   // lights and devices
-  lightbulb: Lightbulb, light: LampCeiling, floor_lamp: LampFloor, table_lamp: Lamp, tv: Tv,
+  tune: SlidersHorizontal, lightbulb: Lightbulb, light: LampCeiling, floor_lamp: LampFloor, table_lamp: Lamp, tv: Tv,
   sports_esports: Gamepad2, computer: Monitor, laptop: Laptop, power: Power, outlet: Plug, mode_fan: Fan,
   speaker: Speaker, blinds: Blinds, roller_shades: Blinds, vacuum: BrushCleaning,
   // modes and scenes

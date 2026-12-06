@@ -186,6 +186,7 @@ class WallDashboardService:
         self._known = frozenset(known)
         self.store.configure(config.extra_attributes())
         self._cache.clear()
+        self._refresh_streams()
         if self.backend is not None:
             # Entity sets may have changed: resubscribe what is in use.
             for scope in list(self._refs):
@@ -194,6 +195,19 @@ class WallDashboardService:
                     await self.backend.add_scope(scope, ids)
                 else:
                     await self.backend.remove_scope(scope)
+
+    def _refresh_streams(self) -> None:
+        """Streams that stay open across a configuration change watch what the
+        new configuration shows: each gets the new entity set and, once the
+        handler reads the marker, a fresh snapshot. Without this a tablet keeps
+        filtering on the entities of the configuration it connected under."""
+        for subscriber in self.hub.subscribers:
+            scope = f"room:{subscriber.room}" if subscriber.room else HOME_SCOPE
+            entity_ids = self._scope_entities(scope)
+            if entity_ids != subscriber.entity_ids:
+                subscriber.entity_ids = entity_ids
+                subscriber.reset()
+                subscriber.offer(("resync", None))
 
     async def save_config(self, yaml_text: str, username: str) -> DashboardConfig:
         """Validate, store and apply a new configuration; tell the peers."""
@@ -527,8 +541,11 @@ class WallDashboardService:
                                     "all_day": "T" not in start_text,
                                 }
                             )
-            events.sort(key=lambda item: item["start"])
-            return {"events": events[:MAX_ITEMS], "errors": errors}
+            # The same appointment often sits in two calendars (a shared family
+            # calendar and a personal one): show it once.
+            unique = {(item["start"], item["summary"]): item for item in events}
+            ordered = sorted(unique.values(), key=lambda item: item["start"])
+            return {"events": ordered[:MAX_ITEMS], "errors": errors}
 
         if card is None or not card.entities:
             return {"events": [], "errors": []}

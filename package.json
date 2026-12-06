@@ -1,7 +1,7 @@
 {
   "name": "lyndrix-plugin-wall-dashboard-ui",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "build": "vite build --config vite.ui.config.ts",
@@ -11,6 +11,9 @@
     "preview:build": "esbuild dev/harness.tsx --bundle --outfile=dev/.out/harness.js --define:process.env.NODE_ENV='\"development\"' --log-level=warning"
   },
   "dependencies": {
+    "@babel/runtime": "7.29.17",
+    "@uiw/color-convert": "2.10.4",
+    "@uiw/react-color-wheel": "2.10.4",
     "lucide-react": "^1.21.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

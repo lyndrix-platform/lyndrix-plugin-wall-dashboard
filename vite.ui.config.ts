@@ -4,6 +4,11 @@ import { resolve } from 'path'
 
 export default defineConfig({
   plugins: [react({ jsxRuntime: 'classic' })],
+  resolve: {
+    // Third-party components built for the automatic runtime use the shell's
+    // React through a shim instead of a bundled copy of React's runtime.
+    alias: { 'react/jsx-runtime': resolve(__dirname, 'app/ui/react/lib/jsx-runtime.ts') },
+  },
   build: {
     // Both target tablets run a current Chrome WebView (Android 8 + Chrome 138,
     // Android 12); nothing older needs to parse this bundle.

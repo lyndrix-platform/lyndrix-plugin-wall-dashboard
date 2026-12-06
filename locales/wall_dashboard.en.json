@@ -79,10 +79,12 @@
   },
   "calendar": {
     "title": "Calendar",
-    "today": "today",
+    "today": "Today",
     "waste": "Waste",
     "empty": "Nothing in the next {{days}} days",
-    "failed": "Calendar not reachable"
+    "failed": "Calendar not reachable",
+    "tomorrow": "Tomorrow",
+    "all_day": "all day"
   },
   "energy": {
     "title": "Power",
@@ -138,7 +140,21 @@
     "kelvin": "{{kelvin}} K",
     "warm": "Warm white",
     "neutral": "Neutral white",
-    "cool": "Cool white"
+    "cool": "Cool white",
+    "tab_dim": "Brightness",
+    "tab_color": "Colour",
+    "color": "Colour",
+    "wheel": "Colour wheel",
+    "adjust": "Adjust {{name}}",
+    "back_all": "All",
+    "colors": {
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple"
+    }
   },
   "media": {
     "title": "Speaker",
