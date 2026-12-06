@@ -41,7 +41,7 @@ from core.api import ModuleManifest, PluginHealthStatus, db_instance
 
 from .app.api import build_plugin_router
 from .app.logic import repository
-from .app.logic.service import CONFIG_CHANGED_TOPIC, TIMERS_CHANGED_TOPIC
+from .app.logic.service import CONFIG_CHANGED_TOPIC, NOTICES_CHANGED_TOPIC, TIMERS_CHANGED_TOPIC
 from .app.logic.service import wall_dashboard_service as svc
 
 PLUGIN_ID = "lyndrix.plugin.wall_dashboard"
@@ -124,6 +124,30 @@ manifest = ModuleManifest(
             "category": "Jarvis",
             "description": "One token per tablet: tablet-a=token, tablet-b=token. Stored in Vault.",
         },
+        {
+            "key": "vikunja_url",
+            "label": "Vikunja address",
+            "kind": "str",
+            "category": "Admin",
+            "description": "Base URL of Vikunja for the Jarvis pipeline in the admin area, e.g. https://vikunja.example",
+        },
+        {
+            "key": "vikunja_token",
+            "label": "Vikunja token",
+            "kind": "secret",
+            "category": "Admin",
+            "description": "API token with read access to the Jarvis projects. Stored in Vault.",
+        },
+        {
+            "key": "notify_token",
+            "label": "Notification token",
+            "kind": "secret",
+            "category": "Notifications",
+            "description": (
+                "Token for POST /notify: automations and services send chips to the wall tablets with "
+                "'Authorization: Bearer <token>'. Empty: the webhook is off. Stored in Vault."
+            ),
+        },
     ],
     permissions={
         "subscribe": [
@@ -132,8 +156,9 @@ manifest = ModuleManifest(
             "plugin:settings_changed",
             CONFIG_CHANGED_TOPIC,
             TIMERS_CHANGED_TOPIC,
+            NOTICES_CHANGED_TOPIC,
         ],
-        "emit": [CONFIG_CHANGED_TOPIC, TIMERS_CHANGED_TOPIC],
+        "emit": [CONFIG_CHANGED_TOPIC, TIMERS_CHANGED_TOPIC, NOTICES_CHANGED_TOPIC],
     },
     custom_permissions=[
         {
@@ -256,6 +281,10 @@ def setup(ctx):
     @ctx.subscribe(TIMERS_CHANGED_TOPIC)
     async def _on_timers_changed(payload):
         await svc.broadcast_timers()
+
+    @ctx.subscribe(NOTICES_CHANGED_TOPIC)
+    async def _on_notices_changed(payload):
+        await svc.broadcast_notices()
 
     ctx.log.info("Wall Dashboard: setup complete")
 

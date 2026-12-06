@@ -1,11 +1,12 @@
 """SQLAlchemy models for the wall dashboard.
 
-Three small tables in the shared database, so every core instance sees the
+Four small tables in the shared database, so every core instance sees the
 same configuration, tablets and timers:
 
 * ``wall_dashboard_config``  — the dashboard YAML (one row),
 * ``wall_dashboard_tablets`` — one row per wall tablet: its room and tile order,
-* ``wall_dashboard_timers``  — kitchen-style timers, optionally tied to a tablet.
+* ``wall_dashboard_timers``  — kitchen-style timers, optionally tied to a tablet,
+* ``wall_dashboard_notices`` — chips an automation or a service sent ("washer done").
 
 Timestamps are naive UTC; the API speaks epoch seconds.
 """
@@ -111,4 +112,32 @@ class Timer(_Base):
             "ends_at": epoch(self.ends_at),
             "finished": self.ends_at <= current,
             "source": self.source,
+        }
+
+
+class Notice(_Base):
+    __tablename__ = "wall_dashboard_notices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # The sender's own name for it; sending the same key again replaces the chip.
+    key: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    text: Mapped[str] = mapped_column(String(160), nullable=False)
+    icon: Mapped[str] = mapped_column(String(48), nullable=False, default="info")
+    # "info" | "ok" | "warn" | "alert"
+    level: Mapped[str] = mapped_column(String(16), nullable=False, default="info")
+    room: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    source: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "key": self.key,
+            "text": self.text,
+            "icon": self.icon,
+            "level": self.level,
+            "room": self.room,
+            "created_at": epoch(self.created_at),
+            "expires_at": epoch(self.expires_at),
         }

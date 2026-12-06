@@ -144,6 +144,7 @@ def test_setup_registers_one_public_router_and_only_declared_topics(entrypoint):
         "plugin:settings_changed",
         "wall_dashboard:config_changed",
         "wall_dashboard:timers_changed",
+        "wall_dashboard:notices_changed",
     }
     assert "wall_dashboard:settings" in ctx.tasks
 

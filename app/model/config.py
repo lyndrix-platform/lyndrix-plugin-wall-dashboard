@@ -32,6 +32,7 @@ ENTITY_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z0-9_]+$")
 SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 ATTR_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+URL_RE = re.compile(r"^https?://[^\s/?#]+(/[^\s]*)?$")
 
 # Fits a MariaDB TEXT column and is far beyond any real house.
 MAX_YAML_BYTES = 60_000
@@ -39,6 +40,10 @@ MAX_TILES = 12
 TILE_ALL_LIGHTS = "all_lights"
 TILE_COVERS = "covers"
 RESERVED_TILES = frozenset({TILE_ALL_LIGHTS, TILE_COVERS})
+# Popups with their own entities, subscribed only while open (like a room).
+# The stream addresses them as "panel:<name>".
+PANEL_PREFIX = "panel:"
+PANELS = frozenset({"covers", "media", "admin"})
 
 
 class ConfigError(ValueError):
@@ -145,8 +150,32 @@ class Person(_Strict):
         return _check_entity(value, ("person", "device_tracker"), "person entity")
 
 
+class SystemModeOption(_Strict):
+    # The option exactly as the input_select has it ("Tag").
+    value: str = Field(min_length=1, max_length=64)
+    label: str | None = Field(default=None, max_length=40)
+    icon: str = Field(default="light_mode", max_length=48)
+
+
+class SystemMode(_Strict):
+    """A house mode held by one select entity. The header shows the current
+    option and selects another one — unlike momentary helper buttons that an
+    automation switches off again, it never forgets which mode is active."""
+
+    entity: str
+    options: list[SystemModeOption] = Field(min_length=1, max_length=8)
+
+    @field_validator("entity")
+    @classmethod
+    def _entity(cls, value: str) -> str:
+        return _check_entity(value, ("input_select", "select"), "header.system_mode.entity")
+
+
 class Header(_Strict):
     weather: str | None = None
+    system_mode: SystemMode | None = None
+    # Toggles next to the house mode (e.g. "child asleep"), or the old
+    # one-helper-per-mode buttons when there is no system_mode.
     modes: list[Mode] = Field(default_factory=list, max_length=6)
     persons: list[Person] = Field(default_factory=list, max_length=6)
     alarm: str | None = None
@@ -205,6 +234,10 @@ class Room(_Strict):
     covers: list[EntityRef] = Field(default_factory=list, max_length=8)
     media: str | None = None
     sensors: list[SensorRef] = Field(default_factory=list, max_length=8)
+    # The helper the room's light automation checks ("automatic light"). Off:
+    # the automation leaves the light alone — it stays as it was set by hand.
+    auto_light: str | None = None
+    climate: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -227,6 +260,10 @@ class Room(_Strict):
                 _check_entity(value, ("sensor",), f"rooms.{self.id}.{key}")
         if self.media is not None:
             _check_entity(self.media, ("media_player",), f"rooms.{self.id}.media")
+        if self.auto_light is not None:
+            _check_entity(self.auto_light, ("input_boolean", "switch"), f"rooms.{self.id}.auto_light")
+        if self.climate is not None:
+            _check_entity(self.climate, ("climate",), f"rooms.{self.id}.climate")
         for ref in self.lights:
             _check_entity(ref.entity, ("light",), f"rooms.{self.id}.lights")
         for ref in self.switches:
@@ -343,6 +380,155 @@ class Night(_Strict):
         return self
 
 
+class SmokeDetector(_Strict):
+    entity: str
+    name: str | None = Field(default=None, max_length=40)
+    room: str | None = None
+    # Further binary sensors of the detector that are "on" when something is
+    # wrong with it: fault, low battery, end of life.
+    problems: list[str] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="after")
+    def _domains(self) -> SmokeDetector:
+        _check_entity(self.entity, ("binary_sensor",), "safety.smoke.entity")
+        for entity in self.problems:
+            _check_entity(entity, ("binary_sensor",), "safety.smoke.problems")
+        return self
+
+
+class Safety(_Strict):
+    smoke: list[SmokeDetector] = Field(default_factory=list, max_length=16)
+    # Window and door contacts ("on" = open).
+    openings: list[EntityRef] = Field(default_factory=list, max_length=24)
+
+    @model_validator(mode="after")
+    def _domains(self) -> Safety:
+        for ref in self.openings:
+            _check_entity(ref.entity, ("binary_sensor",), "safety.openings")
+        return self
+
+    def entities(self) -> set[str]:
+        ids = {d.entity for d in self.smoke} | {ref.entity for ref in self.openings}
+        for detector in self.smoke:
+            ids.update(detector.problems)
+        return ids
+
+
+class Media(_Strict):
+    players: list[EntityRef] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def _domains(self) -> Media:
+        for ref in self.players:
+            _check_entity(ref.entity, ("media_player",), "media.players")
+        return self
+
+
+class AdminCheck(_Strict):
+    """An HTTP target the plugin requests to tell "online" from "offline".
+    Any answer counts as online; only no answer (or a 5xx) is offline."""
+
+    name: str = Field(min_length=1, max_length=40)
+    url: str = Field(max_length=200)
+    icon: str = Field(default="dns", max_length=48)
+    # Optional temperature shown next to it (a server node).
+    temperature: str | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> AdminCheck:
+        if not URL_RE.match(self.url):
+            raise ValueError(f"admin check '{self.name}': '{self.url}' is not an http(s) URL")
+        if self.temperature is not None:
+            _check_entity(self.temperature, ("sensor",), "admin.temperature")
+        return self
+
+
+class AdminGroup(_Strict):
+    title: str = Field(min_length=1, max_length=40)
+    icon: str = Field(default="monitoring", max_length=48)
+    values: list[EntityRef] = Field(default_factory=list, max_length=10)
+
+    @model_validator(mode="after")
+    def _domains(self) -> AdminGroup:
+        for ref in self.values:
+            _check_entity(ref.entity, ("sensor", "binary_sensor"), f"admin.groups.{self.title}")
+        return self
+
+
+class JarvisProject(_Strict):
+    """One Vikunja project with the three Jarvis buckets of its kanban view."""
+
+    name: str = Field(min_length=1, max_length=40)
+    project: int = Field(ge=1)
+    view: int = Field(ge=1)
+    open: int = Field(ge=1)
+    work: int = Field(ge=1)
+    review: int = Field(ge=1)
+
+
+class JarvisPipeline(_Strict):
+    projects: list[JarvisProject] = Field(min_length=1, max_length=4)
+    # A task with this label waits for an answer.
+    waiting_label: str = Field(default="jarvis:wartet", max_length=48)
+
+
+class Admin(_Strict):
+    nodes: list[AdminCheck] = Field(default_factory=list, max_length=8)
+    apps: list[AdminCheck] = Field(default_factory=list, max_length=16)
+    groups: list[AdminGroup] = Field(default_factory=list, max_length=4)
+    jarvis: JarvisPipeline | None = None
+
+    def entities(self) -> set[str]:
+        ids = {c.temperature for c in (*self.nodes, *self.apps) if c.temperature}
+        for group in self.groups:
+            ids.update(ref.entity for ref in group.values)
+        return ids
+
+    def checks(self) -> list[AdminCheck]:
+        return [*self.nodes, *self.apps]
+
+
+class Guests(_Strict):
+    wifi: str | None = None
+    pairdrop: str | None = None
+    text: str | None = Field(default=None, max_length=400)
+
+    @model_validator(mode="after")
+    def _domains(self) -> Guests:
+        for key in ("wifi", "pairdrop"):
+            value = getattr(self, key)
+            if value is not None:
+                _check_entity(value, ("image",), f"guests.{key}")
+        return self
+
+    def images(self) -> list[str]:
+        return [e for e in (self.wifi, self.pairdrop) if e]
+
+
+class AwayStep(_Strict):
+    entity: str
+    action: str
+    name: str | None = Field(default=None, max_length=40)
+
+    @model_validator(mode="after")
+    def _check(self) -> AwayStep:
+        _check_entity(self.entity, KNOWN_DOMAINS, "away.steps")
+        services = DOMAIN_ACTIONS.get(domain_of(self.entity), {})
+        if self.action not in services:
+            raise ValueError(f"away.steps: '{self.action}' is not an action of {self.entity}")
+        if any(param.required for param in services[self.action].values()):
+            raise ValueError(f"away.steps: '{self.action}' needs parameters and cannot be a step")
+        return self
+
+
+class Away(_Strict):
+    """The "everybody out" button: a fixed list of actions, run in order."""
+
+    steps: list[AwayStep] = Field(min_length=1, max_length=12)
+    # Warn about open windows and doors (safety.openings) before running.
+    check_openings: bool = True
+
+
 class DashboardConfig(_Strict):
     version: Literal[1]
     title: str = Field(default="Zuhause", max_length=40)
@@ -354,6 +540,11 @@ class DashboardConfig(_Strict):
     strip: Strip = Field(default_factory=Strip)
     tasks: Tasks = Field(default_factory=Tasks)
     night: Night = Field(default_factory=Night)
+    safety: Safety = Field(default_factory=Safety)
+    media: Media = Field(default_factory=Media)
+    admin: Admin = Field(default_factory=Admin)
+    guests: Guests | None = None
+    away: Away | None = None
 
     @model_validator(mode="after")
     def _references(self) -> DashboardConfig:
@@ -377,6 +568,14 @@ class DashboardConfig(_Strict):
         list_ids = [t.id for t in self.tasks.lists]
         if len(set(list_ids)) != len(list_ids):
             raise ValueError("tasks.lists: duplicate list id")
+        room_ids = set(ids)
+        for detector in self.safety.smoke:
+            if detector.room is not None and detector.room not in room_ids:
+                raise ValueError(f"safety.smoke: room '{detector.room}' is not a room id")
+        if self.header.system_mode:
+            values = [o.value for o in self.header.system_mode.options]
+            if len(set(values)) != len(values):
+                raise ValueError("header.system_mode.options: an option is listed twice")
         return self
 
     # ── Derived views ─────────────────────────────────────────────────────────
@@ -401,12 +600,14 @@ class DashboardConfig(_Strict):
         ids: set[str] = set()
         header = self.header
         ids.update(e for e in (header.weather, header.alarm) if e)
+        if header.system_mode:
+            ids.add(header.system_mode.entity)
         ids.update(m.entity for m in header.modes)
         ids.update(p.entity for p in header.persons)
         ids.update(e for e in (self.house.lights, self.house.covers) if e)
         ids.update(ref.entity for ref in self.house.light_groups)
         for room in self.rooms:
-            ids.update(e for e in (room.light, room.presence, room.temperature, room.humidity) if e)
+            ids.update(e for e in (room.light, room.presence, room.temperature, room.humidity, room.auto_light) if e)
             if room.covers:
                 ids.add(room.covers[0].entity)
         strip = self.strip
@@ -420,19 +621,50 @@ class DashboardConfig(_Strict):
         if self.night.mode_entity:
             ids.add(self.night.mode_entity)
         ids.update(v.entity for v in self.night.values)
+        # Smoke and open windows show on the home screen (and as an alarm).
+        ids.update(self.safety.entities())
+        # The quick-access card shows whether something is playing.
+        ids.update(ref.entity for ref in self.media.players)
         return frozenset(ids)
+
+    def panel_entities(self, name: str) -> frozenset[str]:
+        """What a popup that is not a room needs on top of the home screen."""
+        ids: set[str] = set()
+        if name == "covers":
+            ids.update(e for e in (self.house.covers,) if e)
+            for room in self.rooms:
+                ids.update(ref.entity for ref in room.covers)
+        elif name == "media":
+            ids.update(ref.entity for ref in self.media.players)
+        elif name == "admin":
+            ids.update(self.admin.entities())
+        return frozenset(ids) - self.home_entities()
+
+    def has_scope(self, room_or_panel: str) -> bool:
+        if room_or_panel.startswith(PANEL_PREFIX):
+            return room_or_panel[len(PANEL_PREFIX) :] in PANELS
+        return self.room(room_or_panel) is not None
 
     def room_entities(self, room_id: str) -> frozenset[str]:
         """What the room popup needs on top of the home screen."""
+        if room_id.startswith(PANEL_PREFIX):
+            return self.panel_entities(room_id[len(PANEL_PREFIX) :])
         room = self.room(room_id)
         if room is None:
             return frozenset()
         ids: set[str] = set()
         for group in (room.lights, room.switches, room.scenes, room.covers, room.sensors):
             ids.update(ref.entity for ref in group)
-        if room.media:
-            ids.add(room.media)
+        ids.update(e for e in (room.media, room.climate) if e)
         return frozenset(ids) - self.home_entities()
+
+    def all_entities(self) -> frozenset[str]:
+        ids = set(self.home_entities())
+        for room in self.rooms:
+            ids |= self.room_entities(room.id)
+        for panel in PANELS:
+            ids |= self.panel_entities(panel)
+        return frozenset(ids)
 
     def extra_attributes(self) -> dict[str, tuple[str, ...]]:
         """entity id → attributes the operator opted into."""
@@ -444,6 +676,9 @@ class DashboardConfig(_Strict):
 
     def _refs(self) -> list[EntityRef]:
         refs: list[EntityRef] = list(self.house.light_groups) + list(self.strip.devices) + list(self.strip.vacuums)
+        refs += list(self.media.players) + list(self.safety.openings)
+        for group in self.admin.groups:
+            refs += list(group.values)
         for room in self.rooms:
             refs += list(room.lights) + list(room.switches) + list(room.scenes) + list(room.covers) + list(room.sensors)
         return refs
@@ -476,6 +711,8 @@ class DashboardConfig(_Strict):
             previous = rules.get(entity)
             rules[entity] = rule if previous is None else previous.merge(rule)
 
+        if self.header.system_mode:
+            add(self.header.system_mode.entity, actions=["select_option"])
         for mode in self.header.modes:
             add(mode.entity)
         add(self.house.lights)
@@ -485,12 +722,16 @@ class DashboardConfig(_Strict):
         for room in self.rooms:
             add(room.light, room=room)
             add(room.media, room=room)
+            add(room.auto_light, room=room, actions=["turn_on", "turn_off"])
+            add(room.climate, room=room)
             for group in (room.lights, room.switches, room.scenes, room.covers):
                 for ref in group:
                     add(ref.entity, room=room, actions=ref.actions)
         for ref in self.strip.devices:
             add(ref.entity, actions=ref.actions)
         for ref in self.strip.vacuums:
+            add(ref.entity, actions=ref.actions)
+        for ref in self.media.players:
             add(ref.entity, actions=ref.actions)
         return rules
 
@@ -526,6 +767,24 @@ class DashboardConfig(_Strict):
             "strip": self.strip.model_dump(mode="json", exclude_none=True),
             "tasks": [{"id": t.id, "label": t.label} for t in self.tasks.lists],
             "night": self.night.model_dump(mode="json", exclude_none=True),
+            "safety": self.safety.model_dump(mode="json", exclude_none=True),
+            "media": self.media.model_dump(mode="json", exclude_none=True),
+            # Names and entities only: the check URLs and Vikunja ids stay in the core.
+            "admin": {
+                "nodes": [_check_view(c) for c in self.admin.nodes],
+                "apps": [_check_view(c) for c in self.admin.apps],
+                "groups": [g.model_dump(mode="json", exclude_none=True) for g in self.admin.groups],
+                "jarvis": self.admin.jarvis is not None,
+            },
+            "guests": self.guests.model_dump(mode="json", exclude_none=True) if self.guests else None,
+            "away": (
+                {
+                    "steps": [{"entity": s.entity, "action": s.action, "name": s.name} for s in self.away.steps],
+                    "check_openings": self.away.check_openings,
+                }
+                if self.away
+                else None
+            ),
             # What the UI may offer per entity — the server checks again.
             "entities": {
                 entity: {"actions": sorted(rule.actions), "readonly": rule.readonly, "confirm": rule.confirm}
@@ -552,6 +811,13 @@ class ActionRule:
             confirm=self.confirm or other.confirm,
             room=self.room or other.room,
         )
+
+
+def _check_view(check: AdminCheck) -> dict[str, Any]:
+    view: dict[str, Any] = {"name": check.name, "icon": check.icon}
+    if check.temperature:
+        view["temperature"] = check.temperature
+    return view
 
 
 def _format_errors(exc: ValidationError) -> list[str]:

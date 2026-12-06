@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.router import PERM_MANAGE, PERM_READ, PERM_WRITE, TICKET_ROUTES, build_plugin_router
+from app.api.router import PERM_MANAGE, PERM_READ, PERM_WRITE, TICKET_ROUTES, TOKEN_ROUTES, build_plugin_router
 from app.logic.service import WallDashboardService
 from tests.conftest import HAVE_CORE, FakeCtx
 from tests.core_stub import FakeIdentity
@@ -47,7 +47,7 @@ def test_every_route_except_the_ticket_stream_declares_a_permission(api):
     unguarded = []
     for route in api.app.routes:
         dependant = getattr(route, "dependant", None)
-        if dependant is None or route.path in TICKET_ROUTES:
+        if dependant is None or route.path in TICKET_ROUTES | TOKEN_ROUTES:
             continue
         guards = [d.call for d in dependant.dependencies if hasattr(d.call, "__lyndrix_permission__")]
         if not guards:

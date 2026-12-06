@@ -17,7 +17,7 @@ class Param:
     """One accepted service parameter. Numbers are range-checked, never clamped
     silently: a tablet that sends 400 % brightness has a bug worth seeing."""
 
-    kind: str  # "int" | "float" | "rgb"
+    kind: str  # "int" | "float" | "rgb" | "str" (max = longest length)
     min: float = 0.0
     max: float = 0.0
     required: bool = False
@@ -46,6 +46,10 @@ DOMAIN_ACTIONS: Mapping[str, Mapping[str, Mapping[str, Param]]] = {
         "stop_cover": {},
         "set_cover_position": {"position": Param("int", 0, 100, required=True)},
     },
+    # The option must also be one the entity offers (checked against its state).
+    "input_select": {"select_option": {"option": Param("str", 1, 64, required=True)}},
+    "select": {"select_option": {"option": Param("str", 1, 64, required=True)}},
+    "climate": {"set_temperature": {"temperature": Param("float", 5, 30, required=True)}},
     "scene": {"turn_on": {}},
     "script": {"turn_on": {}},
     "media_player": {
@@ -54,6 +58,9 @@ DOMAIN_ACTIONS: Mapping[str, Mapping[str, Mapping[str, Param]]] = {
         "media_play_pause": {},
         "media_next_track": {},
         "media_previous_track": {},
+        "media_stop": {},
+        "turn_on": {},
+        "turn_off": {},
         "volume_set": {"volume_level": Param("float", 0, 1, required=True)},
     },
     "vacuum": {"start": {}, "pause": {}, "stop": {}, "return_to_base": {}},
@@ -71,8 +78,9 @@ DISPLAY_DOMAINS: frozenset[str] = frozenset(
         "calendar",
         "todo",
         "sun",
-        "climate",
         "lock",
+        # Only ever fetched as a picture through the plugin (QR codes).
+        "image",
     }
 )
 
@@ -84,13 +92,15 @@ KNOWN_DOMAINS: frozenset[str] = frozenset(DOMAIN_ACTIONS) | DISPLAY_DOMAINS
 DOMAIN_ATTRIBUTES: Mapping[str, tuple[str, ...]] = {
     "light": ("brightness", "color_temp_kelvin", "rgb_color", "color_mode", "supported_color_modes"),
     "cover": ("current_position",),
-    "media_player": ("media_title", "media_artist", "volume_level", "is_volume_muted"),
+    "media_player": ("media_title", "media_artist", "volume_level", "is_volume_muted", "app_name"),
+    "input_select": ("options",),
+    "select": ("options",),
     "weather": ("temperature", "temperature_unit", "humidity"),
     "sensor": ("unit_of_measurement", "device_class"),
     "binary_sensor": ("device_class",),
     "vacuum": ("battery_level", "status"),
     "calendar": ("message", "start_time", "end_time", "all_day"),
-    "climate": ("current_temperature", "temperature", "hvac_action"),
+    "climate": ("current_temperature", "temperature", "hvac_action", "min_temp", "max_temp", "target_temp_step"),
 }
 
 # Attribute names an operator may not opt into via `attributes:`.

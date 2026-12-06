@@ -25,7 +25,7 @@ from datetime import UTC
 from typing import Any
 
 from ..model.config import ActionRule, ConfigError, DashboardConfig, parse_config
-from . import repository
+from . import http, repository
 from .actions import ActionDenied, authorize
 from .demo import DemoBackend
 from .ha_client import BackendError, BackendStatus, HAClient
@@ -45,6 +45,7 @@ except Exception:  # pragma: no cover - exercised only outside the core
 
 CONFIG_CHANGED_TOPIC = "wall_dashboard:config_changed"
 TIMERS_CHANGED_TOPIC = "wall_dashboard:timers_changed"
+NOTICES_CHANGED_TOPIC = "wall_dashboard:notices_changed"
 
 HOME_SCOPE = "home"
 IDLE_SECONDS = 60.0
@@ -52,6 +53,10 @@ CONNECT_WAIT_SECONDS = 5.0
 TASKS_TTL_SECONDS = 60.0
 CALENDAR_TTL_SECONDS = 300.0
 MAX_ITEMS = 30
+IMAGE_TTL_SECONDS = 60.0
+ADMIN_TTL_SECONDS = 20.0
+PIPELINE_TTL_SECONDS = 60.0
+MAX_PIPELINE_TASKS = 30
 
 
 class NotConfigured(Exception):
@@ -66,6 +71,9 @@ class Settings:
     demo_mode: bool = False
     jarvis_url: str = ""
     jarvis_tokens: str = field(default="", repr=False)
+    vikunja_url: str = ""
+    vikunja_token: str = field(default="", repr=False)
+    notify_token: str = field(default="", repr=False)
 
     @property
     def usable(self) -> bool:
@@ -145,6 +153,9 @@ class WallDashboardService:
             demo_mode=_as_bool(values.get("demo_mode"), False),
             jarvis_url=str(values.get("jarvis_url") or "").strip(),
             jarvis_tokens=str(values.get("jarvis_tokens") or "").strip(),
+            vikunja_url=str(values.get("vikunja_url") or "").strip().rstrip("/"),
+            vikunja_token=str(values.get("vikunja_token") or "").strip(),
+            notify_token=str(values.get("notify_token") or "").strip(),
         )
 
     async def apply_settings(self) -> None:
@@ -195,10 +206,7 @@ class WallDashboardService:
         self.config_etag = config.etag()
         self.config_errors = []
         self.rules = config.action_rules()
-        known = set(config.home_entities())
-        for room in config.rooms:
-            known |= config.room_entities(room.id)
-        self._known = frozenset(known)
+        self._known = config.all_entities()
         self.store.configure(config.extra_attributes())
         self._cache.clear()
         self._refresh_streams()
@@ -424,7 +432,7 @@ class WallDashboardService:
 
     async def open_stream(self, room: str | None, client_id: str | None) -> Subscriber:
         config = self.require_config()
-        if room is not None and config.room(room) is None:
+        if room is not None and not config.has_scope(room):
             raise repository.NotFound(f"room '{room}' is not in the dashboard configuration")
         scope = f"room:{room}" if room else HOME_SCOPE
         subscriber = self.hub.subscribe(self._scope_entities(scope), room=room, client_id=client_id)
@@ -471,6 +479,8 @@ class WallDashboardService:
         self.require_config()
         try:
             call = authorize(self.rules, entity_id, action, data, confirmed=confirmed)
+            if call.service == "select_option":
+                self._check_option(call.entity_id, call.data["option"])
         except ActionDenied as exc:
             log.warning(f"Wall Dashboard: action refused for {username} — {exc.code}: {exc}")
             raise
@@ -478,6 +488,170 @@ class WallDashboardService:
             await backend.call_service(call.domain, call.service, call.data, entity_id=call.entity_id)
         log.info(f"Wall Dashboard: {call.domain}.{call.service} on {call.entity_id} by {username}")
         return {"ok": True, "entity_id": call.entity_id, "action": call.service}
+
+    def _check_option(self, entity_id: str, option: str) -> None:
+        """A select may only be set to an option it actually offers."""
+        state = self.store.get(entity_id)
+        options = (state or {}).get("a", {}).get("options")
+        if not isinstance(options, list):
+            raise ActionDenied(f"the options of '{entity_id}' are not known yet", 409, "options_unknown")
+        if option not in options:
+            raise ActionDenied(f"'{option}' is not an option of '{entity_id}'", 422, "bad_parameter")
+
+    async def run_away(self, *, username: str) -> dict[str, Any]:
+        """The "everybody out" button: the configured steps, in order. A step
+        that fails does not stop the others."""
+        config = self.require_config()
+        if config.away is None:
+            raise repository.NotFound("no 'away' section in the dashboard configuration")
+        results: list[dict[str, Any]] = []
+        async with self.link() as backend:
+            for step in config.away.steps:
+                domain = step.entity.split(".", 1)[0]
+                try:
+                    await backend.call_service(domain, step.action, {}, entity_id=step.entity)
+                    results.append({"entity": step.entity, "action": step.action, "ok": True})
+                except BackendError as exc:
+                    results.append({"entity": step.entity, "action": step.action, "ok": False, "error": str(exc)[:120]})
+        log.info(
+            f"Wall Dashboard: away button by {username} — {sum(1 for r in results if r['ok'])}/{len(results)} steps"
+        )
+        return {"ok": all(r["ok"] for r in results), "steps": results}
+
+    # ── Pictures of image entities (QR codes) ────────────────────────────────
+
+    async def image(self, entity_id: str) -> tuple[bytes, str]:
+        config = self.require_config()
+        if config.guests is None or entity_id not in config.guests.images():
+            raise repository.NotFound(f"'{entity_id}' is not an image of this dashboard")
+
+        async def _load() -> tuple[bytes, str]:
+            if self.settings.demo_mode:
+                return _demo_qr(entity_id), "image/svg+xml"
+            if not (self.settings.ha_url and self.settings.ha_token):
+                raise BackendError("Home Assistant is not configured")
+            try:
+                reply = await http.get(
+                    f"{self.settings.ha_url.rstrip('/')}/api/image_proxy/{entity_id}",
+                    headers={"Authorization": f"Bearer {self.settings.ha_token}"},
+                    verify=self.settings.verify_tls,
+                )
+            except http.HttpError as exc:
+                raise BackendError(f"picture not loaded: {exc}") from None
+            kind = reply.content_type.split(";", 1)[0].strip()
+            if reply.status != 200 or not kind.startswith("image/"):
+                raise BackendError(f"picture not loaded: HTTP {reply.status}")
+            return reply.body, kind
+
+        result: tuple[bytes, str] = await self._cached(f"image:{entity_id}", IMAGE_TTL_SECONDS, _load)
+        return result
+
+    # ── Admin area ───────────────────────────────────────────────────────────
+
+    async def admin_status(self) -> dict[str, Any]:
+        """Online checks of the configured servers and applications. The URLs
+        never leave the core; the tablet gets names and results."""
+        config = self.require_config()
+
+        async def _load() -> dict[str, Any]:
+            checks = config.admin.checks()
+            if self.settings.demo_mode:
+                results = [{"ok": index % 5 != 3, "ms": 4 + index, "detail": None} for index, _ in enumerate(checks)]
+            else:
+                results = await asyncio.gather(*(http.probe(check.url) for check in checks))
+            named = [{"name": c.name, **r} for c, r in zip(checks, results, strict=True)]
+            return {
+                "now": int(time.time()),
+                "nodes": named[: len(config.admin.nodes)],
+                "apps": named[len(config.admin.nodes) :],
+            }
+
+        if not config.admin.checks():
+            return {"now": int(time.time()), "nodes": [], "apps": []}
+        result: dict[str, Any] = await self._cached("admin", ADMIN_TTL_SECONDS, _load)
+        return result
+
+    async def pipeline(self) -> dict[str, Any]:
+        """Tasks in the Jarvis buckets of Vikunja: title and where they stand."""
+        config = self.require_config()
+        pipeline = config.admin.jarvis
+        if pipeline is None:
+            return {"configured": False, "tasks": []}
+
+        async def _load() -> dict[str, Any]:
+            if self.settings.demo_mode:
+                return {"configured": True, "tasks": _demo_pipeline()}
+            if not (self.settings.vikunja_url and self.settings.vikunja_token):
+                return {"configured": False, "tasks": [], "error": "vikunja_not_set"}
+            tasks: list[dict[str, Any]] = []
+            errors: list[str] = []
+            for project in pipeline.projects:
+                url = f"{self.settings.vikunja_url}/api/v1/projects/{project.project}/views/{project.view}/tasks"
+                try:
+                    buckets = await http.get_json(url, token=self.settings.vikunja_token)
+                except http.HttpError as exc:
+                    errors.append(f"{project.name}: {exc}")
+                    continue
+                status_of = {project.open: "open", project.work: "work", project.review: "review"}
+                for bucket in buckets if isinstance(buckets, list) else []:
+                    if not isinstance(bucket, dict):
+                        continue
+                    status = status_of.get(int(bucket.get("id") or 0))
+                    if status is None:
+                        continue
+                    for task in bucket.get("tasks") or []:
+                        if not isinstance(task, dict) or task.get("done"):
+                            continue
+                        labels = {
+                            str(label.get("title")) for label in task.get("labels") or [] if isinstance(label, dict)
+                        }
+                        tasks.append(
+                            {
+                                "title": str(task.get("title") or "")[:120],
+                                "status": "waiting" if pipeline.waiting_label in labels else status,
+                                "project": project.name,
+                                "updated": str(task.get("updated") or ""),
+                            }
+                        )
+            order = {"waiting": 0, "work": 1, "open": 2, "review": 3}
+            tasks.sort(key=lambda t: (order[t["status"]], t["updated"]), reverse=False)
+            return {"configured": True, "tasks": tasks[:MAX_PIPELINE_TASKS], "errors": errors}
+
+        result: dict[str, Any] = await self._cached("pipeline", PIPELINE_TTL_SECONDS, _load)
+        return result
+
+    # ── Notices (chips sent by automations or services) ─────────────────────
+
+    async def notices(self) -> list[dict[str, Any]]:
+        return await asyncio.to_thread(repository.list_notices)
+
+    async def put_notice(self, **fields: Any) -> dict[str, Any]:
+        room = fields.get("room")
+        if room is not None and (self.config is None or self.config.room(room) is None):
+            raise repository.Invalid(f"room '{room}' is not in the dashboard configuration")
+        notice = await asyncio.to_thread(lambda: repository.put_notice(**fields))
+        await self._notices_changed()
+        return notice
+
+    async def delete_notice(self, *, notice_id: int | None = None, key: str | None = None) -> None:
+        await asyncio.to_thread(lambda: repository.delete_notice(notice_id=notice_id, key=key))
+        await self._notices_changed()
+
+    async def _notices_changed(self) -> None:
+        if self.ctx is not None:
+            self._emit(NOTICES_CHANGED_TOPIC, {})
+        else:
+            await self.broadcast_notices()
+
+    async def broadcast_notices(self) -> None:
+        if not len(self.hub):
+            return
+        try:
+            notices = await self.notices()
+        except Exception as exc:
+            log.warning(f"Wall Dashboard: notices not readable — {exc}")
+            return
+        self.hub.broadcast("notices", {"notices": notices})
 
     # ── Tasks and calendar (read-only service calls, cached) ─────────────────
 
@@ -656,6 +830,8 @@ class WallDashboardService:
                 "ha_url_set": bool(self.settings.ha_url),
                 "ha_token_set": bool(self.settings.ha_token),
                 "demo_mode": self.settings.demo_mode,
+                "vikunja_set": bool(self.settings.vikunja_url and self.settings.vikunja_token),
+                "notify_token_set": bool(self.settings.notify_token),
             },
             "ha": self.status.to_dict(),
             "jarvis": self.jarvis.status(),
@@ -663,6 +839,39 @@ class WallDashboardService:
             "entities_cached": len(self.store),
             "entities_configured": len(self._known),
         }
+
+
+def _demo_qr(entity_id: str) -> bytes:
+    """A stand-in picture for demo mode: looks like a QR code, encodes nothing."""
+    seed = sum(map(ord, entity_id))
+
+    def finder(x: int, y: int) -> bool | None:
+        for ox, oy in ((0, 0), (14, 0), (0, 14)):
+            if ox <= x < ox + 7 and oy <= y < oy + 7:
+                return max(abs(x - ox - 3), abs(y - oy - 3)) != 2
+        return None
+
+    cells = []
+    for y in range(21):
+        for x in range(21):
+            mark = finder(x, y)
+            if mark is None:
+                mark = (x * 7 + y * 13 + seed) % 5 < 2
+            if mark:
+                cells.append(f'<rect x="{x}" y="{y}" width="1" height="1"/>')
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 25 25" shape-rendering="crispEdges">'
+        '<rect x="-2" y="-2" width="25" height="25" fill="#fff"/>'
+        f'<g fill="#000">{"".join(cells)}</g></svg>'
+    ).encode()
+
+
+def _demo_pipeline() -> list[dict[str, Any]]:
+    return [
+        {"title": "Sample task waiting for an answer", "status": "waiting", "project": "Demo", "updated": ""},
+        {"title": "Sample task in progress", "status": "work", "project": "Demo", "updated": ""},
+        {"title": "Sample task to review", "status": "review", "project": "Demo", "updated": ""},
+    ]
 
 
 wall_dashboard_service = WallDashboardService()
