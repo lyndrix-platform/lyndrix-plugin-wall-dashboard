@@ -1,0 +1,208 @@
+{
+  "title": "Wall Dashboard",
+  "common": {
+    "loading": "Loading …",
+    "retrying": "Server not reachable. Trying again …",
+    "close": "Close"
+  },
+  "state": {
+    "on": "on",
+    "off": "off",
+    "unavailable": "not reachable"
+  },
+  "header": {
+    "modes": "House mode",
+    "person_home": "{{name}} is home",
+    "person_away": "{{name}} is away",
+    "enter_full": "Show full screen",
+    "leave_full": "Leave full screen"
+  },
+  "link": {
+    "server_lost": "No connection to Lyndrix. Reconnecting …",
+    "ha_lost": "Home Assistant not reachable. Values may be outdated.",
+    "ha_auth": "Home Assistant rejected the access token.",
+    "ha_setup": "Home Assistant is not set up yet."
+  },
+  "alarm": {
+    "disarmed": "Alarm system off",
+    "armed_home": "Alarm system armed, someone home",
+    "armed_away": "Alarm system armed, nobody home",
+    "armed_night": "Alarm system armed for the night",
+    "arming": "Alarm system arming",
+    "pending": "Alarm about to trigger",
+    "triggered": "Alarm triggered",
+    "unknown": "Alarm system: state unknown"
+  },
+  "weather": {
+    "sunny": "sunny",
+    "clear-night": "clear",
+    "partlycloudy": "partly cloudy",
+    "cloudy": "overcast",
+    "fog": "fog",
+    "rainy": "rain",
+    "pouring": "heavy rain",
+    "snowy": "snow",
+    "snowy-rainy": "sleet",
+    "hail": "hail",
+    "lightning": "thunderstorm",
+    "lightning-rainy": "thunderstorm with rain",
+    "windy": "windy",
+    "windy-variant": "windy",
+    "exceptional": "severe weather"
+  },
+  "tile": {
+    "all_lights": "All lights",
+    "covers": "Shutters",
+    "open": "Open {{name}}",
+    "switch_on": "Switch light on in {{name}}",
+    "switch_off": "Switch light off in {{name}}",
+    "all_on": "Switch all lights on",
+    "all_off": "Switch all lights off",
+    "some_on": "lights are on",
+    "all_dark": "all off",
+    "on_pct": "on · {{pct}} %",
+    "no_light": "no light",
+    "presence": "Someone is in the room",
+    "readonly": "view only",
+    "confirm": "asks first"
+  },
+  "cover": {
+    "title": "Shutters",
+    "open": "open",
+    "closed": "closed",
+    "closed_pct": "{{pct}} % closed",
+    "opening": "opening",
+    "closing": "closing",
+    "do_open": "Open {{name}}",
+    "do_stop": "Stop {{name}}",
+    "do_close": "Close {{name}}"
+  },
+  "calendar": {
+    "title": "Calendar",
+    "today": "today",
+    "waste": "Waste",
+    "empty": "Nothing in the next {{days}} days",
+    "failed": "Calendar not reachable"
+  },
+  "energy": {
+    "title": "Power",
+    "price": "Price {{value}} {{unit}}",
+    "month": "Month {{value}}"
+  },
+  "device": {
+    "title": "Devices",
+    "unavailable": "{{name}} is not reachable"
+  },
+  "vacuum": {
+    "title": "Robot vacuums",
+    "docked": "docked",
+    "cleaning": "cleaning",
+    "returning": "returning",
+    "paused": "paused",
+    "idle": "idle",
+    "error": "needs attention",
+    "start_all": "Start cleaning",
+    "dock_all": "Send back to the dock"
+  },
+  "jarvis": {
+    "offline": "Jarvis offline",
+    "offline_hint": "Voice is not set up on this tablet yet."
+  },
+  "timers": {
+    "title": "Timers",
+    "empty": "No timer running",
+    "start": "Start a timer",
+    "preset": "{{minutes}} min",
+    "preset_label": "{{minutes}} minutes",
+    "done": "done",
+    "cancel": "Cancel timer {{name}}",
+    "dismiss": "Dismiss timer {{name}}",
+    "more": "+{{count}} more"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "empty": "Nothing open",
+    "failed": "List not reachable",
+    "due": "by {{date}}",
+    "more": "+{{count}} more"
+  },
+  "room": {
+    "presence": "Presence",
+    "readonly": "View only on this tablet",
+    "confirm": "Switching asks first",
+    "empty": "Nothing is configured for this room yet."
+  },
+  "light": {
+    "all": "All lights",
+    "brightness": "Brightness of all lights",
+    "kelvin": "{{kelvin}} K",
+    "warm": "Warm white",
+    "neutral": "Neutral white",
+    "cool": "Cool white"
+  },
+  "media": {
+    "title": "Speaker",
+    "playing": "playing",
+    "idle": "nothing playing",
+    "previous": "Previous track",
+    "next": "Next track",
+    "play": "Play",
+    "pause": "Pause"
+  },
+  "sensor": {
+    "open": "open",
+    "closed": "closed",
+    "motion_now": "now",
+    "clear": "none",
+    "just_now": "just now",
+    "minutes_ago": "{{count}} min ago",
+    "hours_ago": "{{count}} h ago",
+    "kind": {
+      "temperature": "Temperature",
+      "humidity": "Humidity",
+      "window": "Window",
+      "door": "Door",
+      "motion": "Motion",
+      "value": "Value"
+    }
+  },
+  "night": {
+    "wake": "Show the dashboard",
+    "hint": "Tap to wake"
+  },
+  "confirm": {
+    "title": "Switch in {{room}}?",
+    "this_room": "this room",
+    "body": "This room is protected so nobody is woken by accident.",
+    "yes": "Switch",
+    "no": "Cancel"
+  },
+  "errors": {
+    "readonly": "This room is view only on the tablet.",
+    "ha_unavailable": "Home Assistant did not answer. Nothing was switched.",
+    "network": "No connection to the server. Nothing was switched.",
+    "forbidden": "This account may not switch anything.",
+    "not_configured": "The dashboard is not set up yet.",
+    "generic": "That did not work. Nothing was switched."
+  },
+  "forbidden": {
+    "title": "No access to the dashboard",
+    "body": "This account lacks the Wall Dashboard permission. An administrator can assign the role “tablet” or “viewer”."
+  },
+  "setup": {
+    "open": "Edit the dashboard configuration",
+    "title": "Set up the dashboard",
+    "intro": "The dashboard shows exactly the rooms and entities listed in its configuration.",
+    "step_settings": "Enter the Home Assistant address and access token in the plugin settings, or switch on demo mode.",
+    "ha_set": "Address and token are stored.",
+    "ha_missing": "Not stored yet.",
+    "ha_demo": "Demo mode is on.",
+    "step_yaml": "Paste the configuration below. A template is in the repository:",
+    "yaml_label": "Dashboard configuration (YAML)",
+    "check": "Check",
+    "save": "Save",
+    "valid": "Valid: {{rooms}} rooms, {{tiles}} tiles, {{home_entities}} entities on the home screen.",
+    "more_errors": "{{count}} more problems",
+    "forbidden": "The dashboard is not set up yet. Setting it up needs the permission to manage the Wall Dashboard configuration."
+  }
+}

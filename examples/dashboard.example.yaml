@@ -1,0 +1,203 @@
+# Wall Dashboard — example configuration.
+#
+# Everything here is invented: the rooms, the names and every entity id. Copy
+# the file, replace the entity ids with the ones from your Home Assistant, and
+# store it with PUT /api/plugins/lyndrix.plugin.wall_dashboard/config
+# (see README, "Konfiguration"). Unknown keys are rejected, so a typo is
+# reported instead of showing up as a dead tile.
+#
+# Entity ids are checked for their domain only (a light must be light.*); the
+# plugin does not ask Home Assistant whether they exist. An entity that does
+# not exist shows as "nicht erreichbar" on the tablet.
+
+version: 1
+title: Musterhaus
+
+header:
+  weather: weather.musterhaus
+  # House modes — input_boolean helpers the tablet may toggle.
+  modes:
+    - { id: day, label: Tag, icon: light_mode, entity: input_boolean.mode_day }
+    - { id: evening, label: Abend, icon: wb_twilight, entity: input_boolean.mode_evening }
+    - { id: night, label: Nacht, icon: bedtime, entity: input_boolean.mode_night }
+    - { id: sleeping, label: Schlafen, icon: king_bed, entity: input_boolean.mode_sleeping }
+    - { id: child_sleeping, label: Kind schläft, icon: crib, entity: input_boolean.mode_child_sleeping }
+  persons:
+    - { label: A, name: Alex, entity: person.alex }
+    - { label: S, name: Sam, entity: person.sam }
+    - { label: K, name: Kim, entity: person.kim }
+  # Shown only. The alarm panel is never switched from a tablet.
+  alarm: alarm_control_panel.musterhaus
+
+house:
+  # Behind the "Alle Lichter" and "Rollläden" tiles.
+  lights: light.all_lights
+  covers: cover.all_shutters
+  light_groups:
+    - { entity: light.inside_all, name: Innen }
+    - { entity: light.basement_all, name: Keller }
+    - { entity: light.outside_all, name: Außen }
+
+rooms:
+  - id: livingroom
+    name: Wohnzimmer
+    icon: weekend
+    light: light.livingroom_all            # the tile switches this group
+    presence: binary_sensor.livingroom_presence
+    temperature: sensor.livingroom_temperature
+    humidity: sensor.livingroom_humidity
+    lights:
+      - { entity: light.livingroom_ceiling, name: Deckenlampe, icon: lightbulb }
+      - { entity: light.livingroom_tv_backlight, name: TV-Backlight, icon: tv }
+      - { entity: light.livingroom_floor_lamp, name: Stehlampe, icon: floor_lamp }
+    switches:
+      - { entity: switch.livingroom_console, name: Spielkonsole, icon: sports_esports }
+    scenes:
+      - { entity: scene.livingroom_day, name: Tag, icon: light_mode, mode: day }
+      - { entity: scene.livingroom_evening, name: Abend, icon: wb_twilight, mode: evening }
+      - { entity: scene.livingroom_cinema, name: Kino, icon: movie }
+      - { entity: scene.livingroom_night, name: Nacht, icon: bedtime, mode: night }
+    covers:
+      - { entity: cover.livingroom_window, name: Fenster }
+      - { entity: cover.livingroom_terrace_door, name: Terrassentür }
+    media: media_player.livingroom_speaker
+    sensors:
+      - { entity: binary_sensor.livingroom_window, name: Fenster, kind: window }
+
+  - id: dining
+    name: Essbereich
+    icon: table_restaurant
+    light: light.dining_all
+    temperature: sensor.dining_temperature
+    lights:
+      - { entity: light.dining_pendant, name: Pendelleuchte }
+    covers:
+      - { entity: cover.dining_window, name: Fenster }
+    sensors:
+      - { entity: binary_sensor.dining_door, name: Tür, kind: door }
+
+  - id: kitchen
+    name: Küche
+    icon: countertops
+    light: light.kitchen_all
+    presence: binary_sensor.kitchen_presence
+    temperature: sensor.kitchen_temperature
+    lights:
+      - { entity: light.kitchen_ceiling, name: Deckenlicht }
+      - { entity: light.kitchen_worktop, name: Arbeitslicht }
+
+  - id: hallway
+    name: Flur
+    icon: door_front
+    light: light.hallway_all
+    presence: binary_sensor.hallway_motion
+    lights:
+      - { entity: light.hallway_ceiling, name: Deckenlicht }
+
+  - id: bedroom
+    name: Schlafzimmer
+    icon: bed
+    # Asks "Wirklich schalten?" before anything in this room is switched.
+    confirm: true
+    light: light.bedroom_all
+    temperature: sensor.bedroom_temperature
+    lights:
+      - { entity: light.bedroom_ceiling, name: Deckenlicht }
+      # Only on/off for this one — no dimming from the wall.
+      - { entity: light.bedroom_bedside, name: Nachttisch, actions: [turn_on, turn_off] }
+    covers:
+      - { entity: cover.bedroom_window, name: Fenster }
+
+  - id: nursery
+    name: Kinderzimmer
+    icon: crib
+    # Shown, never switched from a wall tablet.
+    readonly: true
+    light: light.nursery_all
+    temperature: sensor.nursery_temperature
+    lights:
+      - { entity: light.nursery_night_light, name: Nachtlicht }
+
+  - id: bathroom
+    name: Bad
+    icon: bathtub
+    light: light.bathroom_all
+    temperature: sensor.bathroom_temperature
+    humidity: sensor.bathroom_humidity
+    lights:
+      - { entity: light.bathroom_ceiling, name: Deckenlicht }
+      - { entity: light.bathroom_mirror, name: Spiegel }
+
+  - id: workshop
+    name: Hobbyraum
+    icon: construction
+    light: light.workshop_all
+    temperature: sensor.workshop_temperature
+    humidity: sensor.workshop_humidity
+
+  - id: laundry
+    name: Waschküche
+    icon: local_laundry_service
+    light: light.laundry_all
+    presence: binary_sensor.laundry_presence
+    switches:
+      - { entity: switch.laundry_dryer, name: Trockner }
+
+  - id: balcony
+    name: Balkon
+    icon: deck
+    light: light.balcony_all
+
+# Order of the tiles on the home screen, at most 12. Room ids plus the two
+# built-ins "all_lights" and "covers". A tablet can have its own order
+# (PUT /tablets/<client id>).
+tiles:
+  - all_lights
+  - livingroom
+  - dining
+  - kitchen
+  - hallway
+  - bedroom
+  - nursery
+  - bathroom
+  - workshop
+  - laundry
+  - balcony
+  - covers
+
+strip:
+  calendar:
+    entities: [calendar.family]
+    days: 7
+    waste: sensor.waste_next_collection
+  energy:
+    power: sensor.house_power
+    price: sensor.electricity_price
+    month_energy: sensor.house_energy_month
+    month_cost: sensor.house_cost_month
+  devices:
+    - { entity: switch.console_socket, name: Konsole, icon: sports_esports }
+    - { entity: switch.office_pc_socket, name: PC, icon: computer }
+    - { entity: light.tv_backlight, name: TV-Licht, icon: tv }
+  vacuums:
+    - { entity: vacuum.ground_floor, name: Erdgeschoss }
+    - { entity: vacuum.basement, name: Keller }
+
+tasks:
+  lists:
+    - { id: family, label: Familie, entity: todo.family }
+    - { id: shopping, label: Einkauf, entity: todo.shopping }
+
+night:
+  # Night screen while this helper is on …
+  mode_entity: input_boolean.mode_night
+  # … or between these local times.
+  start: "22:30"
+  end: "06:00"
+  # Fully Kiosk screen brightness (0–255) while the night screen shows.
+  brightness: 2
+  wake_seconds: 30
+  values:
+    - { entity: weather.musterhaus, icon: nights_stay }
+    - { entity: sensor.next_alarm, icon: alarm, label: Wecker }
+    - { entity: sensor.waste_next_collection, icon: delete }

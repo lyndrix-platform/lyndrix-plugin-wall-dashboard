@@ -1,0 +1,1374 @@
+/* Wall Dashboard — one screen for a wall tablet (reference 1280 × 800).
+ *
+ * Injected once by PluginApp (Vite `?inline`), every class is `wd-`-prefixed
+ * and lives under `.wd-root`, so nothing leaks into the shell.
+ *
+ * Performance rules (weak tablet GPUs — see README "Performance"):
+ *   - no backdrop-filter, no blur, no background photos: the glass look is a
+ *     flat translucent fill plus a gradient;
+ *   - transitions and animations touch `transform` and `opacity` only;
+ *   - a fixed grid in a fixed stage, text is cut with an ellipsis instead of
+ *     wrapping — nothing reflows when a value changes.
+ *
+ * Colours come from the Lyndrix theme tokens (`--lx-*`) with the default dark
+ * theme's values as fallbacks.
+ */
+
+.wd-host {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--lx-bg, #0a0e1a);
+}
+.wd-host--full {
+  position: fixed;
+  inset: 0;
+  /* Above the shell's navigation, header and drawer; below its dialogs and toasts. */
+  z-index: calc(var(--lx-z-dropdown, 1000) - 1);
+}
+
+.wd-root {
+  --wd-bg: var(--lx-bg, #0a0e1a);
+  --wd-surface: var(--lx-surface, #0f1629);
+  --wd-raised: var(--lx-elevated, #162040);
+  --wd-acc: var(--lx-accent, #00d4ff);
+  --wd-acc3: var(--lx-accent-3, #8b5cf6);
+  --wd-ink: var(--lx-text, #f0f6ff);
+  --wd-muted: var(--lx-text-muted, #94a3b8);
+  --wd-glass: color-mix(in srgb, var(--wd-raised) 42%, transparent);
+  --wd-glass2: color-mix(in srgb, var(--wd-raised) 70%, transparent);
+  --wd-bd: color-mix(in srgb, var(--wd-acc) 22%, transparent);
+  --wd-soft: color-mix(in srgb, var(--wd-ink) 8%, transparent);
+  --wd-faint: color-mix(in srgb, var(--wd-ink) 5%, transparent);
+  --wd-ok: var(--lx-state-up, #10b981);
+  --wd-warn: var(--lx-warning, #fbbf24);
+  --wd-down: var(--lx-state-down, #f87171);
+  --wd-lamp: #ffcf7a;
+  --wd-lamp-deep: #ffb347;
+  --wd-night: #ff9d4d;
+  --wd-on-acc: #00131a;
+  --wd-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 72px minmax(0, 1fr);
+  gap: 14px;
+  padding: 4px 20px 20px;
+  overflow: hidden;
+  color: var(--wd-ink);
+  font: 16px/1.5 var(--lx-font-sans, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  background:
+    radial-gradient(900px 500px at 88% -12%, color-mix(in srgb, var(--wd-acc) 10%, transparent), transparent 60%),
+    radial-gradient(800px 500px at -10% 112%, color-mix(in srgb, var(--wd-acc3) 10%, transparent), transparent 60%),
+    var(--wd-bg);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  color-scheme: dark;
+}
+.wd-root *,
+.wd-root *::before,
+.wd-root *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+/* :where() keeps the reset at zero specificity, so every component class wins. */
+:where(.wd-root) :where(button) {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.wd-root button:disabled {
+  cursor: default;
+}
+.wd-root textarea {
+  margin: 0;
+}
+.wd-root :focus-visible {
+  outline: 2px solid var(--wd-acc);
+  outline-offset: 2px;
+}
+.wd-root svg {
+  flex: none;
+  display: block;
+}
+.wd-num {
+  font-variant-numeric: tabular-nums;
+}
+.wd-clip {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wd-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Press feedback: the one motion every control shares. */
+.wd-press {
+  transition: transform 0.18s var(--wd-ease), opacity 0.18s var(--wd-ease);
+}
+.wd-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+/* Waiting for Home Assistant to confirm a switch. */
+.wd-busy {
+  opacity: 0.62;
+}
+.wd-stale .wd-live {
+  opacity: 0.55;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.wd-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.wd-clock {
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.wd-date {
+  color: var(--wd-muted);
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.wd-date b {
+  display: block;
+  color: var(--wd-ink);
+  font-weight: 500;
+  font-size: 16px;
+}
+.wd-wx {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--wd-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.wd-wx b {
+  font-size: 22px;
+  color: var(--wd-ink);
+  font-weight: 600;
+}
+.wd-modes {
+  margin-left: auto;
+  display: flex;
+  background: var(--wd-glass);
+  border: 1px solid var(--wd-soft);
+  border-radius: 999px;
+  padding: 4px;
+}
+.wd-mode {
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  color: var(--wd-muted);
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.wd-mode--on {
+  background: var(--wd-glass2);
+  color: var(--wd-ink);
+  box-shadow: inset 0 0 0 1px var(--wd-bd);
+}
+.wd-who {
+  display: flex;
+  gap: 6px;
+}
+.wd-av {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 15px;
+  background: var(--wd-glass2);
+  border: 2px solid var(--wd-ok);
+}
+.wd-av--away {
+  border-color: color-mix(in srgb, var(--wd-muted) 35%, transparent);
+  color: var(--wd-muted);
+}
+.wd-iconbtn {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--wd-glass);
+  border: 1px solid var(--wd-soft);
+  color: var(--wd-muted);
+  flex: none;
+}
+.wd-root button.wd-iconbtn {
+  border: 1px solid var(--wd-soft);
+  background: var(--wd-glass);
+  color: var(--wd-muted);
+}
+.wd-iconbtn--ok {
+  color: var(--wd-ok) !important;
+}
+.wd-iconbtn--warn {
+  color: var(--wd-warn) !important;
+}
+.wd-iconbtn--down {
+  color: var(--wd-down) !important;
+  border-color: color-mix(in srgb, var(--wd-down) 45%, transparent) !important;
+}
+.wd-iconbtn--ink {
+  color: var(--wd-ink) !important;
+}
+
+/* The link to Home Assistant is down: one quiet line, no blinking. */
+.wd-linknote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-height: 36px;
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--wd-ink);
+  background: color-mix(in srgb, var(--wd-warn) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wd-warn) 40%, transparent);
+}
+.wd-linknote svg {
+  color: var(--wd-warn);
+}
+
+/* ── Main grid ──────────────────────────────────────────────────────────── */
+.wd-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 376px;
+  gap: 14px;
+  min-height: 0;
+}
+.wd-left {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 170px;
+  gap: 12px;
+  min-height: 0;
+}
+.wd-rooms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+}
+
+.wd-root button.wd-tile,
+.wd-tile {
+  position: relative;
+  border-radius: 18px;
+  background: var(--wd-glass);
+  border: 1px solid var(--wd-soft);
+  padding: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 10px;
+  overflow: hidden;
+  text-align: left;
+  width: 100%;
+  height: 100%;
+}
+/* The whole tile opens the room; the round icon on top of it switches the light. */
+.wd-root button.wd-tile__open {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.wd-root .wd-tile > :not(.wd-tile__open) {
+  position: relative;
+  pointer-events: none;
+}
+.wd-root .wd-tile > .wd-pres {
+  position: absolute;
+}
+.wd-root .wd-tile > button.wd-tile__ic,
+.wd-root .wd-tile > .wd-tile__actions {
+  pointer-events: auto;
+}
+/* A 44 px disc with a 64 px touch target. */
+.wd-root button.wd-tile__ic::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.wd-root button.wd-tile__ic,
+.wd-tile__ic {
+  grid-row: 1 / 3;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--wd-faint);
+  color: var(--wd-muted);
+}
+.wd-tile__name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.wd-tile__st {
+  font-size: 14px;
+  color: var(--wd-muted);
+  line-height: 1.3;
+}
+.wd-tile__ft {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--wd-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  min-height: 18px;
+}
+.wd-root button.wd-tile--lit,
+.wd-tile--lit {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--wd-lamp-deep) 20%, transparent),
+    color-mix(in srgb, var(--wd-raised) 45%, transparent) 62%
+  );
+  border-color: color-mix(in srgb, var(--wd-lamp) 32%, transparent);
+}
+.wd-tile--lit .wd-tile__ic {
+  background: color-mix(in srgb, var(--wd-lamp) 18%, transparent);
+  color: var(--wd-lamp);
+}
+/* On a lit tile secondary text is tinted from the lamp colour, not grey. */
+.wd-tile--lit .wd-tile__st,
+.wd-tile--lit .wd-tile__ft {
+  color: color-mix(in srgb, var(--wd-lamp) 30%, var(--wd-ink) 55%);
+}
+.wd-tile--lock .wd-tile__ic {
+  color: #c4b5fd;
+}
+.wd-tile--lit.wd-tile--lock .wd-tile__ic {
+  color: var(--wd-lamp);
+}
+.wd-root button.wd-tile--bad,
+.wd-tile--bad {
+  border-color: color-mix(in srgb, var(--wd-down) 35%, transparent);
+}
+.wd-tile--bad .wd-tile__ic {
+  color: var(--wd-down);
+}
+.wd-pres {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--wd-ok);
+}
+.wd-tile__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+}
+.wd-root button.wd-chipbtn {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--wd-glass2);
+  border: 1px solid var(--wd-soft);
+  display: grid;
+  place-items: center;
+  color: var(--wd-ink);
+  font-size: 14px;
+  text-align: center;
+}
+.wd-root button.wd-chipbtn--on {
+  background: color-mix(in srgb, var(--wd-lamp) 16%, transparent);
+  border-color: color-mix(in srgb, var(--wd-lamp) 36%, transparent);
+}
+.wd-root button:disabled {
+  opacity: 0.5;
+}
+.wd-root button.wd-tile__ic:disabled {
+  opacity: 1;
+}
+
+/* ── Info strip ─────────────────────────────────────────────────────────── */
+.wd-strip {
+  display: grid;
+  grid-template-columns: 1.3fr 0.95fr 1.2fr 1.05fr;
+  gap: 10px;
+  min-height: 0;
+}
+.wd-card {
+  border-radius: 18px;
+  background: var(--wd-glass);
+  border: 1px solid var(--wd-soft);
+  padding: 12px 14px;
+  overflow: hidden;
+  min-height: 0;
+}
+.wd-card__h {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--wd-muted);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.wd-card__h svg {
+  color: var(--wd-acc);
+}
+.wd-card__h .wd-grow {
+  flex: 1;
+}
+.wd-ev {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.3;
+  padding: 4px 0;
+}
+.wd-ev b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wd-big {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.wd-big small {
+  font-size: 14px;
+  color: var(--wd-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.wd-sub {
+  font-size: 14px;
+  color: var(--wd-muted);
+  line-height: 1.35;
+}
+.wd-quiet {
+  font-size: 14px;
+  color: var(--wd-muted);
+  line-height: 1.4;
+}
+.wd-devs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-root button.wd-dv {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 48px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+  font-size: 13px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  width: 100%;
+}
+.wd-dv svg {
+  color: var(--wd-muted);
+}
+.wd-root button.wd-dv--on {
+  border-color: color-mix(in srgb, var(--wd-acc) 30%, transparent);
+  background: color-mix(in srgb, var(--wd-acc) 10%, transparent);
+}
+.wd-dv--on svg {
+  color: var(--wd-acc);
+}
+.wd-root button.wd-dv--bad {
+  color: var(--wd-muted);
+  border-color: color-mix(in srgb, var(--wd-down) 30%, transparent);
+}
+.wd-vac {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  padding: 3px 0;
+  white-space: nowrap;
+}
+.wd-vac b {
+  font-weight: 600;
+  flex: 0 1 auto;
+}
+/* The state keeps its room; a long name gives way first. */
+.wd-vac span {
+  flex: none;
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.wd-btnrow {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.wd-root .wd-btnrow button {
+  flex: 1;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--wd-glass2);
+  border: 1px solid var(--wd-soft);
+  display: grid;
+  place-items: center;
+}
+
+/* ── Side column ────────────────────────────────────────────────────────── */
+.wd-side {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+.wd-jv {
+  border-color: var(--wd-bd);
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--wd-acc) 13%, transparent),
+    color-mix(in srgb, var(--wd-raised) 45%, transparent) 55%
+  );
+}
+.wd-jv--off {
+  border-color: var(--wd-soft);
+  background: var(--wd-glass);
+}
+.wd-jvtop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wd-orb {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--wd-muted);
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+}
+.wd-jvtop b {
+  font-size: 18px;
+  font-weight: 600;
+  display: block;
+  line-height: 1.2;
+}
+.wd-jvtop span {
+  font-size: 13px;
+  color: var(--wd-muted);
+  line-height: 1.35;
+  display: block;
+}
+.wd-timer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.wd-timer + .wd-timer {
+  border-top: 1px solid var(--wd-soft);
+}
+.wd-timer__n {
+  flex: 1;
+  font-size: 15px;
+}
+.wd-timer__n small {
+  display: block;
+  color: var(--wd-muted);
+  font-size: 13px;
+  line-height: 1.2;
+}
+.wd-timer__v {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--wd-warn);
+}
+.wd-timer--done .wd-timer__v {
+  color: var(--wd-ok);
+  font-size: 17px;
+}
+.wd-ring {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.wd-root button.wd-mini {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--wd-muted);
+  flex: none;
+}
+.wd-root button.wd-mini--box {
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+  color: var(--wd-ink);
+}
+.wd-root .wd-card__h button.wd-mini {
+  margin: -10px -6px -10px 0;
+}
+.wd-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+.wd-root button.wd-preset {
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+  font-size: 15px;
+  text-align: center;
+}
+.wd-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.wd-task + .wd-task {
+  border-top: 1px solid var(--wd-soft);
+}
+.wd-task svg {
+  color: var(--wd-muted);
+  margin-top: 1px;
+}
+.wd-task small {
+  display: block;
+  color: var(--wd-muted);
+  font-size: 13px;
+}
+.wd-seg {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.wd-root button.wd-segbtn {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--wd-faint);
+  color: var(--wd-muted);
+  white-space: nowrap;
+}
+.wd-root button.wd-segbtn--on {
+  background: color-mix(in srgb, var(--wd-acc) 15%, transparent);
+  color: var(--wd-ink);
+}
+.wd-tasks {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wd-tasks__list {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── Room popup ─────────────────────────────────────────────────────────── */
+.wd-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 5, 10, 0.72);
+  animation: wd-fade 0.2s var(--wd-ease);
+}
+.wd-pop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1140px;
+  height: 684px;
+  margin: -342px 0 0 -570px;
+  border-radius: 26px;
+  background: var(--wd-surface);
+  border: 1px solid var(--wd-bd);
+  box-shadow: 0 30px 80px -10px #000;
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) 280px;
+  grid-template-rows: 64px minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 20px 20px;
+  animation: wd-rise 0.26s var(--wd-ease);
+}
+.wd-pop--two {
+  grid-template-columns: 270px minmax(0, 1fr);
+}
+@keyframes wd-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wd-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.wd-pophead {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wd-pophead h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.wd-chip {
+  font-size: 14px;
+  color: var(--wd-muted);
+  background: var(--wd-faint);
+  border-radius: 999px;
+  padding: 6px 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+.wd-chip--live {
+  color: color-mix(in srgb, var(--wd-acc) 55%, var(--wd-ink));
+}
+.wd-chip--lock {
+  color: #c4b5fd;
+}
+.wd-pophead .wd-x {
+  margin-left: auto;
+}
+.wd-panel {
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--wd-ink) 3%, transparent);
+  border: 1px solid var(--wd-soft);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.wd-panel--lit {
+  border-color: color-mix(in srgb, var(--wd-lamp) 30%, transparent);
+}
+.wd-ptitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.wd-ptitle b {
+  font-size: 17px;
+  font-weight: 600;
+  display: block;
+  line-height: 1.3;
+}
+.wd-ptitle span {
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.wd-vslider {
+  flex: 1;
+  min-height: 120px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--wd-ink) 6%, transparent);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--wd-soft);
+  touch-action: none;
+  cursor: ns-resize;
+}
+.wd-vslider__fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--wd-lamp-deep), #ffe0ad);
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.wd-vslider--off .wd-vslider__fill {
+  opacity: 0.25;
+}
+.wd-vslider__val {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.2;
+  /* Readable on the dark track and on the amber fill alike. */
+  color: #fff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+.wd-vslider--ro {
+  cursor: default;
+}
+.wd-sw {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.wd-root button.wd-swatch {
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+}
+.wd-root button.wd-swatch--on {
+  border-color: var(--wd-ink);
+}
+.wd-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.wd-lights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.wd-root button.wd-lt {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--wd-ink) 4%, transparent);
+  border: 1px solid var(--wd-soft);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  width: 100%;
+}
+.wd-lt svg {
+  color: var(--wd-muted);
+}
+.wd-root button.wd-lt--on {
+  border-color: color-mix(in srgb, var(--wd-lamp) 32%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--wd-lamp-deep) 15%, transparent),
+    color-mix(in srgb, var(--wd-ink) 3%, transparent) 60%
+  );
+}
+.wd-lt--on svg {
+  color: var(--wd-lamp);
+}
+.wd-root button.wd-lt--bad {
+  border-color: color-mix(in srgb, var(--wd-down) 30%, transparent);
+}
+.wd-lt--bad svg {
+  color: var(--wd-down);
+}
+.wd-lt b {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.wd-lt span {
+  font-size: 13px;
+  color: var(--wd-muted);
+  display: block;
+}
+.wd-scenes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.wd-root button.wd-sc {
+  border-radius: 16px;
+  padding: 12px;
+  min-height: 72px;
+  background: color-mix(in srgb, var(--wd-ink) 4%, transparent);
+  border: 1px solid var(--wd-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.wd-sc svg {
+  color: var(--wd-muted);
+}
+.wd-root button.wd-sc--on {
+  border-color: var(--wd-bd);
+  background: color-mix(in srgb, var(--wd-acc) 12%, transparent);
+}
+.wd-sc--on svg {
+  color: var(--wd-acc);
+}
+.wd-media {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--wd-ink) 4%, transparent);
+  border: 1px solid var(--wd-soft);
+  padding: 12px 14px;
+}
+.wd-media__art {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--wd-muted);
+  background: var(--wd-faint);
+}
+.wd-media__txt {
+  flex: 1;
+}
+.wd-media__txt b {
+  font-weight: 600;
+  display: block;
+}
+.wd-kvs {
+  flex: none;
+  margin-top: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  padding: 16px 12px;
+}
+.wd-kv {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.wd-kv b {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--wd-ink);
+  white-space: nowrap;
+}
+.wd-cover {
+  display: flex;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+.wd-shutter {
+  flex: 1;
+  border-radius: 16px;
+  border: 1px solid var(--wd-soft);
+  /* The open window behind the shutter. */
+  background: linear-gradient(180deg, #26406b, #14213d);
+  position: relative;
+  overflow: hidden;
+}
+.wd-shutter__slats {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, #2a3552 0 9px, #222b44 9px 11px);
+  transform-origin: 50% 0;
+  will-change: transform;
+  transition: transform 0.5s var(--wd-ease);
+}
+.wd-cbtn {
+  display: grid;
+  gap: 8px;
+  grid-template-rows: repeat(3, 1fr);
+  width: 64px;
+}
+.wd-root .wd-cbtn button {
+  border-radius: 14px;
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+  display: grid;
+  place-items: center;
+}
+.wd-wins {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wd-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--wd-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 0 8px;
+}
+
+/* ── Dialog, sheet, toast ───────────────────────────────────────────────── */
+.wd-dialog {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 440px;
+  transform: translate(-50%, -50%);
+  border-radius: 22px;
+  background: var(--wd-surface);
+  border: 1px solid var(--wd-bd);
+  box-shadow: 0 30px 80px -10px #000;
+  padding: 22px;
+  animation: wd-fade 0.2s var(--wd-ease);
+}
+.wd-dialog h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.wd-dialog p {
+  margin: 0;
+  color: var(--wd-muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.wd-dialog__row {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.wd-root button.wd-btn {
+  flex: 1;
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  background: var(--wd-faint);
+  border: 1px solid var(--wd-soft);
+}
+.wd-root button.wd-btn--primary {
+  background: var(--wd-acc);
+  border-color: var(--wd-acc);
+  color: var(--wd-on-acc);
+}
+.wd-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--wd-ink);
+  background: var(--wd-raised);
+  border: 1px solid color-mix(in srgb, var(--wd-down) 45%, transparent);
+  box-shadow: 0 16px 40px -12px #000;
+  animation: wd-fade 0.2s var(--wd-ease);
+}
+.wd-toast svg {
+  color: var(--wd-down);
+}
+
+/* ── Setup / loading / error ────────────────────────────────────────────── */
+.wd-center {
+  grid-row: 1 / -1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.wd-setup {
+  max-width: 640px;
+  border-radius: 22px;
+  background: var(--wd-glass);
+  border: 1px solid var(--wd-soft);
+  padding: 28px 30px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.wd-setup h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.wd-setup p {
+  margin: 0 0 12px;
+  color: var(--wd-muted);
+  line-height: 1.5;
+}
+.wd-setup ol {
+  margin: 0 0 16px;
+  padding-left: 22px;
+  line-height: 1.6;
+}
+.wd-setup code {
+  font-family: var(--lx-font-mono, ui-monospace, monospace);
+  font-size: 0.9em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--wd-faint);
+}
+.wd-setup .wd-btn {
+  flex: none;
+  padding: 0 22px;
+}
+.wd-root .wd-yaml {
+  display: block;
+  width: 560px;
+  max-width: 100%;
+  height: 260px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--wd-soft);
+  background: color-mix(in srgb, var(--wd-bg) 70%, transparent);
+  color: var(--wd-ink);
+  caret-color: var(--wd-acc);
+  font: 13px/1.5 var(--lx-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  resize: none;
+  white-space: pre;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.wd-root .wd-yaml::placeholder {
+  color: var(--wd-muted);
+}
+.wd-root ::selection {
+  background: color-mix(in srgb, var(--wd-acc) 35%, transparent);
+}
+.wd-errors {
+  margin: 0 0 12px;
+  padding: 10px 12px 10px 28px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--wd-ink);
+  background: color-mix(in srgb, var(--wd-down) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wd-down) 40%, transparent);
+  max-height: 150px;
+  overflow-y: auto;
+}
+.wd-root .wd-setup .wd-okline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--wd-ink);
+}
+.wd-okline svg {
+  color: var(--wd-ok);
+}
+.wd-spin {
+  animation: wd-spin 0.9s linear infinite;
+}
+@keyframes wd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Night ──────────────────────────────────────────────────────────────── */
+.wd-root button.wd-night {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: 40px 56px;
+  background: #000;
+  color: var(--wd-night);
+  cursor: default;
+}
+.wd-night__c {
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+  opacity: 0.8;
+}
+.wd-night__hh {
+  font-size: 240px;
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+.wd-night__dd {
+  font-size: 26px;
+  opacity: 0.7;
+  margin-top: 14px;
+}
+.wd-night__mid {
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  margin-top: 34px;
+  font-size: 22px;
+  opacity: 0.6;
+}
+.wd-night__mid span,
+.wd-night__foot span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+.wd-night__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 19px;
+  opacity: 0.5;
+}
+.wd-night__dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--wd-night);
+}
+
+/* ── Compact (a phone, or a narrow pane in the shell): stack and scroll ─── */
+.wd-root.wd-root--compact {
+  position: static;
+  display: block;
+  padding: 12px;
+  overflow-y: auto;
+  height: 100%;
+}
+.wd-root--compact .wd-bar {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+.wd-root--compact .wd-modes {
+  margin-left: 0;
+  order: 5;
+  width: 100%;
+  overflow-x: auto;
+}
+.wd-root--compact .wd-mode {
+  flex: none;
+}
+.wd-root--compact button.wd-tile__ic,
+.wd-root--compact .wd-tile__ic {
+  width: 38px;
+  height: 38px;
+}
+.wd-root--compact .wd-tile__name {
+  font-size: 16px;
+}
+.wd-root--compact .wd-clock {
+  font-size: 34px;
+}
+.wd-root--compact .wd-main,
+.wd-root--compact .wd-left,
+.wd-root--compact .wd-side {
+  display: block;
+}
+.wd-root--compact .wd-rooms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: 132px;
+}
+.wd-root--compact .wd-strip {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 12px 0;
+}
+.wd-root--compact .wd-side > * {
+  margin-bottom: 12px;
+}
+.wd-root--compact .wd-pop {
+  position: fixed;
+  inset: 8px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  display: block;
+  overflow-y: auto;
+}
+.wd-root--compact .wd-pop > * {
+  margin-bottom: 12px;
+}
+.wd-root--compact .wd-scrim {
+  position: fixed;
+}
+.wd-root--compact .wd-vslider {
+  height: 220px;
+  flex: none;
+}
+.wd-root--compact .wd-cover {
+  height: 240px;
+  flex: none;
+}
+.wd-root--compact .wd-dialog,
+.wd-root--compact .wd-toast {
+  position: fixed;
+  max-width: calc(100% - 24px);
+}
+.wd-root--compact .wd-dialog {
+  width: calc(100% - 24px);
+}
+.wd-root--compact button.wd-night {
+  position: fixed;
+  padding: 24px;
+}
+.wd-root--compact .wd-night__hh {
+  font-size: 30vw;
+}
+.wd-root--compact .wd-night__mid,
+.wd-root--compact .wd-night__foot {
+  flex-direction: column;
+  gap: 10px;
+  font-size: 17px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-root *,
+  .wd-root *::before,
+  .wd-root *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
