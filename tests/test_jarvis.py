@@ -13,8 +13,8 @@ from app.logic.service import WallDashboardService
 from tests.conftest import HAVE_CORE, FakeCtx
 from tests.core_stub import FakeIdentity
 
-TOKEN_A = "tok-alpha-0123456789"
-TOKEN_B = "tok-beta-9876543210"
+TOKEN_A = "not-real-token-alpha-0123"
+TOKEN_B = "not-real-token-beta-9876"
 
 
 # ── Parsing ──────────────────────────────────────────────────────────────────
