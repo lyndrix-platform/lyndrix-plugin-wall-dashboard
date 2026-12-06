@@ -2,8 +2,8 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import Wheel from '@uiw/react-color-wheel'
 import { type HsvaColor, rgbaToHsva } from '@uiw/color-convert'
-import type { DashboardConfig, EntityRef, EntityState, RoomConfig, SceneRef, SensorRef } from '../lib/api'
-import { canDo, runAction } from '../lib/actions'
+import type { DashboardConfig, EntityRef, EntityState, RoomConfig, SensorRef } from '../lib/api'
+import { canDo, runAction, runInOrder } from '../lib/actions'
 import { brightnessPct, isOn, isUnavailable, minutesSince, num } from '../lib/format'
 import { Icon } from '../lib/icons'
 import { Stream, serverNow, useBusy, useEntity, useTicking } from '../lib/store'
@@ -303,22 +303,81 @@ function SwitchTile({ item, kind, selected, onTune }: {
   )
 }
 
-function SceneButton({ scene, modeEntity }: { scene: SceneRef; modeEntity: string | undefined }) {
-  // A scene has no "on" state; it is highlighted while the house mode it
-  // belongs to (`mode:` in the configuration) is active.
-  const mode = useEntity(modeEntity)
-  const busy = useBusy(scene.entity)
-  const active = !!modeEntity && isOn(mode)
+/**
+ * Light automation of the room: "Automatik" lets motion switch the light,
+ * "Dauerlicht" turns the automation off and the light on, so it stays on
+ * (what used to take two steps in Home Assistant).
+ */
+function AutoLight({ room }: { room: RoomConfig }) {
+  const { t } = useTranslation('wall_dashboard')
+  const entity = room.auto_light!
+  const state = useEntity(entity)
+  const busy = useBusy(entity)
+  const dead = isUnavailable(state)
+  const auto = isOn(state)
+  const manual = () => {
+    const steps: [string, string][] = [[entity, 'turn_off']]
+    if (room.light && canDo(room.light, 'turn_on')) steps.push([room.light, 'turn_on'])
+    void runInOrder(steps)
+  }
   return (
-    <button
-      type="button"
-      className={`wd-sc wd-press${active ? ' wd-sc--on' : ''}${busy ? ' wd-busy' : ''}`}
-      disabled={!canDo(scene.entity, 'turn_on')}
-      onClick={() => runAction(scene.entity, 'turn_on')}
-    >
-      <Icon name={scene.icon ?? 'light_mode'} size={22} />
-      <span className="wd-clip">{scene.name ?? scene.entity}</span>
-    </button>
+    <div className={`wd-seg wd-seg--auto${busy ? ' wd-busy' : ''}`} role="radiogroup" aria-label={t('auto.title')}>
+      <button
+        type="button" role="radio" aria-checked={!dead && auto}
+        className={`wd-segbtn wd-press${!dead && auto ? ' wd-segbtn--on' : ''}`}
+        disabled={dead || !canDo(entity, 'turn_on')}
+        onClick={() => !auto && runAction(entity, 'turn_on')}
+      >
+        <Icon name="auto_mode" size={16} />{t('auto.auto')}
+      </button>
+      <button
+        type="button" role="radio" aria-checked={!dead && !auto}
+        className={`wd-segbtn wd-press${!dead && !auto ? ' wd-segbtn--on wd-segbtn--lamp' : ''}`}
+        disabled={dead || !canDo(entity, 'turn_off')}
+        onClick={manual}
+      >
+        <Icon name="lightbulb" size={16} />{t('auto.manual')}
+      </button>
+    </div>
+  )
+}
+
+/** Thermostat: current temperature, target with − and +. */
+function ClimateRow({ entity }: { entity: string }) {
+  const { t, i18n } = useTranslation('wall_dashboard')
+  const state = useEntity(entity)
+  const busy = useBusy(entity)
+  const dead = isUnavailable(state)
+  const a = state?.a ?? {}
+  const target = typeof a.temperature === 'number' ? a.temperature : null
+  const current = typeof a.current_temperature === 'number' ? a.current_temperature : null
+  const step = typeof a.target_temp_step === 'number' ? a.target_temp_step : 0.5
+  const min = typeof a.min_temp === 'number' ? a.min_temp : 5
+  const max = typeof a.max_temp === 'number' ? a.max_temp : 30
+  const heating = a.hvac_action === 'heating'
+  const set = (delta: number) => {
+    if (target === null) return
+    const next = Math.round(Math.min(max, Math.max(min, target + delta)) / step) * step
+    runAction(entity, 'set_temperature', { temperature: Number(next.toFixed(1)) })
+  }
+  const can = !dead && target !== null && canDo(entity, 'set_temperature')
+  return (
+    <div className={`wd-media wd-clim wd-live${heating ? ' wd-clim--heat' : ''}${busy ? ' wd-busy' : ''}`}>
+      <div className="wd-media__art"><Icon name="thermostat" size={24} /></div>
+      <div className="wd-media__txt wd-clip">
+        <b>{t('climate.title')}</b>
+        <span className="wd-sub wd-clip wd-num">
+          {dead ? t('state.unavailable') : t(heating ? 'climate.heating' : 'climate.now', { value: num(current, i18n.language, 1) ?? '–' })}
+        </span>
+      </div>
+      <button type="button" className="wd-mini wd-mini--box wd-press" style={{ width: 48, height: 48 }} aria-label={t('climate.lower')} disabled={!can} onClick={() => set(-step)}>
+        <Icon name="remove" size={20} />
+      </button>
+      <b className="wd-clim__t wd-num">{target === null ? '–' : `${num(target, i18n.language, step < 1 ? 1 : 0)}°`}</b>
+      <button type="button" className="wd-mini wd-mini--box wd-press" style={{ width: 48, height: 48 }} aria-label={t('climate.raise')} disabled={!can} onClick={() => set(step)}>
+        <Icon name="add" size={20} />
+      </button>
+    </div>
   )
 }
 
@@ -472,7 +531,7 @@ function HeadChips({ room }: { room: RoomConfig }) {
 }
 
 export function RoomPopup({
-  room, config, client, onClose,
+  room, client, onClose,
 }: {
   room: RoomConfig
   config: DashboardConfig
@@ -500,7 +559,6 @@ export function RoomPopup({
     }
   }, [onClose])
 
-  const modeEntity = (id: string | null | undefined) => config.header.modes.find((mode) => mode.id === id)?.entity
   // A room whose main "light" is a plain switch gets a button, not a dimmer.
   const dimmable = !!room.light && room.light.startsWith('light.')
   // The panel controls the room's light group, or the single lamp picked via
@@ -521,7 +579,7 @@ export function RoomPopup({
     ...(room.humidity ? [{ entity: room.humidity, kind: 'humidity' as const }] : []),
     ...room.sensors.filter((sensor) => sensor.entity !== room.temperature && sensor.entity !== room.humidity),
   ].slice(0, 4)
-  const hasMiddle = switchables.length > 0 || room.scenes.length > 0 || !!room.media || values.length > 0
+  const hasMiddle = switchables.length > 0 || !!room.climate || !!room.media || values.length > 0
   const columns = [target ? '270px' : null, 'minmax(0, 1fr)', room.covers.length ? '280px' : null].filter(Boolean).join(' ')
   return (
     <>
@@ -533,6 +591,7 @@ export function RoomPopup({
         <div className="wd-pophead">
           <h2>{room.name}</h2>
           <HeadChips room={room} />
+          {room.auto_light && <AutoLight room={room} />}
           <button type="button" className="wd-iconbtn wd-iconbtn--ink wd-press wd-x" onClick={onClose} aria-label={t('common.close')}>
             <Icon name="close" size={24} />
           </button>
@@ -554,11 +613,7 @@ export function RoomPopup({
               ))}
             </div>
           )}
-          {room.scenes.length > 0 && (
-            <div className="wd-scenes">
-              {room.scenes.slice(0, 4).map((scene) => <SceneButton key={scene.entity} scene={scene} modeEntity={modeEntity(scene.mode)} />)}
-            </div>
-          )}
+          {room.climate && <ClimateRow entity={room.climate} />}
           {room.media && <Media entity={room.media} />}
           {values.length > 0 && (
             <div className="wd-panel wd-kvs">

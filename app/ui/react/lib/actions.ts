@@ -9,7 +9,7 @@ import { clearBusy, markBusy } from './store'
 
 type Listener = () => void
 
-export interface Toast { key: string; params?: Record<string, string | number> }
+export interface Toast { key: string; params?: Record<string, string | number>; tone?: 'ok' | 'error' }
 export interface PendingConfirm { entityId: string; action: string; data: Record<string, unknown>; room: string }
 interface UiState { toast: Toast | null; confirm: PendingConfirm | null }
 
@@ -31,9 +31,9 @@ export const setActionConfig = (next: DashboardConfig | null) => {
 }
 
 let toastHandle: number | undefined
-export function showToast(key: string, params?: Toast['params']) {
+export function showToast(key: string, params?: Toast['params'], tone: Toast['tone'] = 'error') {
   window.clearTimeout(toastHandle)
-  setState({ toast: { key, params } })
+  setState({ toast: { key, params, tone } })
   toastHandle = window.setTimeout(() => setState({ toast: null }), 5000)
 }
 
@@ -43,6 +43,7 @@ export function errorKey(err: unknown): string {
     if (err.code === 'ha_unavailable') return 'errors.ha_unavailable'
     if (err.code === 'network' || err.code === 'timeout') return 'errors.network'
     if (err.status === 403) return 'errors.forbidden'
+    if (err.code === 'bad_parameter') return 'errors.bad_option'
     if (err.status === 409) return 'errors.not_configured'
   }
   return 'errors.generic'
@@ -94,6 +95,35 @@ export function runAction(entityId: string, action: string, data: Record<string,
     return
   }
   void send(entityId, action, data, false)
+}
+
+/**
+ * Several actions one after the other, each waiting for the server's answer
+ * (manual light: first the automation off, then the lamp on — the other way
+ * round the automation could switch the lamp straight off again). Stops at
+ * the first refusal. A room that asks first gets one question per action.
+ */
+export async function runInOrder(steps: [string, string][]) {
+  for (const [entityId, action] of steps) {
+    const rule = config?.entities[entityId]
+    if (!rule || !rule.actions.includes(action)) return
+    if (rule.readonly) {
+      showToast('errors.readonly')
+      return
+    }
+    if (rule.confirm) {
+      runAction(entityId, action)
+      continue
+    }
+    markBusy(entityId)
+    try {
+      await api.action(entityId, action, {}, false)
+    } catch (err) {
+      clearBusy(entityId)
+      showToast(errorKey(err))
+      return
+    }
+  }
 }
 
 export function answerConfirm(ok: boolean) {

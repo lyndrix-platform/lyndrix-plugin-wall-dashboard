@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import time
 from collections.abc import AsyncIterator
@@ -44,6 +45,9 @@ PERM_MANAGE = f"plugin:{PLUGIN_ID}:config:manage"
 # Path (relative to the plugin prefix) of the one route that authenticates by
 # ticket instead of a permission dependency.
 TICKET_ROUTES = frozenset({"/stream"})
+# Webhook routes for automations and services: they authenticate with the
+# plugin's own `notify_token` setting, not with a Lyndrix account.
+TOKEN_ROUTES = frozenset({"/notify", "/notify/{key}"})
 
 KEEPALIVE_SECONDS = 15.0
 
@@ -64,6 +68,15 @@ class TimerPayload(BaseModel):
     seconds: int = Field(ge=repository.MIN_TIMER_SECONDS, le=repository.MAX_TIMER_SECONDS)
     client_id: str | None = Field(default=None, max_length=64)
     room: str | None = Field(default=None, max_length=48)
+
+
+class NoticePayload(BaseModel):
+    text: str = Field(min_length=1, max_length=160)
+    key: str | None = Field(default=None, max_length=64)
+    icon: str | None = Field(default=None, max_length=48)
+    level: str = Field(default="info", max_length=16)
+    room: str | None = Field(default=None, max_length=48)
+    minutes: int | None = Field(default=None, ge=1, le=repository.MAX_NOTICE_MINUTES)
 
 
 class TabletPayload(BaseModel):
@@ -249,6 +262,10 @@ def build_plugin_router(service: WallDashboardService) -> APIRouter:
                     data["timers"] = await service.timers()
                 except Exception:
                     data["timers"] = []
+                try:
+                    data["notices"] = await service.notices()
+                except Exception:
+                    data["notices"] = []
             return _sse("snapshot", data)
 
         async def generator() -> AsyncIterator[str]:
@@ -268,8 +285,8 @@ def build_plugin_router(service: WallDashboardService) -> APIRouter:
                         continue
                     if event == "resync":
                         yield await _snapshot()
-                    elif event == "timers" and subscriber.room is not None:
-                        continue  # timers belong to the home screen
+                    elif event in ("timers", "notices") and subscriber.room is not None:
+                        continue  # timers and notices belong to the home screen
                     else:
                         yield _sse(event, data)
             finally:
@@ -360,6 +377,119 @@ def build_plugin_router(service: WallDashboardService) -> APIRouter:
         _ensure_ready()
         try:
             await service.cancel_timer(timer_id)
+        except repository.NotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"status": "ok"}
+
+    # ── Away, pictures, admin ────────────────────────────────────────────────
+
+    @router.post("/away")
+    async def away(identity: ApiIdentity = Depends(require_permission(PERM_WRITE))) -> dict[str, Any]:
+        """Run the configured "everybody out" steps."""
+        _ensure_ready()
+        try:
+            return await service.run_away(username=identity.username)
+        except NotConfigured as exc:
+            raise _not_configured(exc) from exc
+        except repository.NotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except BackendError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    @router.get("/image/{entity_id}")
+    async def image(entity_id: str, identity: ApiIdentity = Depends(require_permission(PERM_READ))) -> Response:
+        """The picture of a configured image entity (the guests' QR codes),
+        fetched by the core — a tablet never talks to Home Assistant."""
+        try:
+            body, kind = await service.image(entity_id)
+        except NotConfigured as exc:
+            raise _not_configured(exc) from exc
+        except repository.NotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except BackendError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return Response(
+            content=body,
+            media_type=kind,
+            headers={
+                "Cache-Control": "private, max-age=60",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            },
+        )
+
+    @router.get("/admin/status")
+    async def admin_status(identity: ApiIdentity = Depends(require_permission(PERM_READ))) -> dict[str, Any]:
+        """Online checks of the configured servers and applications."""
+        try:
+            return await service.admin_status()
+        except NotConfigured as exc:
+            raise _not_configured(exc) from exc
+
+    @router.get("/admin/pipeline")
+    async def admin_pipeline(identity: ApiIdentity = Depends(require_permission(PERM_READ))) -> dict[str, Any]:
+        """Tasks in the Jarvis buckets of Vikunja."""
+        try:
+            return await service.pipeline()
+        except NotConfigured as exc:
+            raise _not_configured(exc) from exc
+
+    # ── Notices ──────────────────────────────────────────────────────────────
+
+    def _check_notify_token(request: Request) -> None:
+        expected = service.settings.notify_token
+        if not expected:
+            raise HTTPException(status_code=503, detail="Set 'notify_token' in the plugin settings first.")
+        given = request.headers.get("authorization", "")
+        scheme, _, token = given.partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(token.strip().encode(), expected.encode()):
+            raise HTTPException(status_code=401, detail="Wrong or missing notify token.")
+
+    @router.post("/notify")
+    async def notify(payload: NoticePayload, request: Request) -> dict[str, Any]:
+        """Show a chip on the wall tablets (webhook for automations and
+        services; `Authorization: Bearer <notify_token>`). The same `key`
+        replaces an earlier chip."""
+        _check_notify_token(request)
+        _ensure_ready()
+        try:
+            notice = await service.put_notice(
+                text=payload.text,
+                key=payload.key,
+                icon=payload.icon,
+                level=payload.level,
+                room=payload.room,
+                minutes=payload.minutes,
+                source="webhook",
+            )
+        except repository.Invalid as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"notice": notice}
+
+    @router.delete("/notify/{key}")
+    async def unnotify(key: str, request: Request) -> dict[str, Any]:
+        """Remove the chip sent under `key` (e.g. once the washer is emptied)."""
+        _check_notify_token(request)
+        _ensure_ready()
+        try:
+            await service.delete_notice(key=key)
+        except repository.NotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"status": "ok"}
+
+    @router.get("/notices")
+    async def list_notices(identity: ApiIdentity = Depends(require_permission(PERM_READ))) -> dict[str, Any]:
+        _ensure_ready()
+        return {"notices": await service.notices()}
+
+    @router.delete("/notices/{notice_id}")
+    async def dismiss_notice(
+        notice_id: int, identity: ApiIdentity = Depends(require_permission(PERM_WRITE))
+    ) -> dict[str, Any]:
+        """Tapped away on a tablet: gone on every tablet."""
+        _ensure_ready()
+        try:
+            await service.delete_notice(notice_id=notice_id)
         except repository.NotFound as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return {"status": "ok"}

@@ -7,18 +7,18 @@ Core, und geschaltet wird nur, was in der Konfiguration steht.
 | | |
 |---|---|
 | Plugin-ID | `lyndrix.plugin.wall_dashboard` |
-| Version | 0.2.0 (Entwicklungsstand, siehe [Stand und Grenzen](#stand-und-grenzen)) |
+| Version | 0.4.0 (Entwicklungsstand, siehe [Stand und Grenzen](#stand-und-grenzen)) |
 | Seite | `/apps/lyndrix-plugin-wall_dashboard/wall` |
 | API | `/api/plugins/lyndrix.plugin.wall_dashboard/…` |
 | Core | ab 1.7.0, Platzierung `any` |
 
 ## Stand und Grenzen
 
-Version 0.3.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
+Version 0.4.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
 
 - **Im Betrieb:** Seit 0.1.0 läuft das Plugin in einem Lyndrix-Core mit mehreren Instanzen gegen ein echtes
   Home Assistant; Verbindung, Zustände und Schalten funktionieren dort.
-- **Geprüft:** 177 automatische Tests (Konfiguration, Positivliste, Zustands-Diff, SSE-Bündelung, Tickets,
+- **Geprüft:** 197 automatische Tests (Konfiguration, Positivliste, Zustands-Diff, SSE-Bündelung, Tickets,
   Timer auf SQLite mit Fremdschlüsseln, HA-Protokoll gegen eine nachgebaute Gegenstelle, jede API-Route mit
   Berechtigung). Die Oberfläche wurde im Browser gegen die echte Plugin-API mit Demo-Daten durchgespielt
   (Schalten, Nur-Anzeige-Raum, Nachfrage, Timer, Regler, Popup, Nachtansicht, vier Bildschirmgrößen).
@@ -41,6 +41,8 @@ Version 0.3.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
    | `ha_token` | Long-Lived Access Token eines **eigenen** Home-Assistant-Benutzers für dieses Plugin. Liegt in Vault, verlässt den Core nie. |
    | `ha_verify_tls` | TLS-Zertifikat prüfen (Standard: an). Nur für ein selbstsigniertes Zertifikat im eigenen Netz abschalten. |
    | `demo_mode` | Erfindet Zustände für alle konfigurierten Entities und baut keine Verbindung auf. Zum Ansehen; es wird nichts geschaltet. |
+   | `vikunja_url`, `vikunja_token` | Nur für die Jarvis-Pipeline im Admin-Bereich: Vikunja-Adresse und ein Token mit Leserecht (Vault). |
+   | `notify_token` | Schlüssel für den Hinweis-Webhook (siehe [Hinweise](#hinweise-per-webhook)). Leer = Webhook aus. Vault. |
 
 3. **Konfiguration hinterlegen.** Die Seite zeigt beim ersten Aufruf „Dashboard einrichten“: YAML einfügen,
    „Prüfen“, „Speichern“. Vorlage: [`examples/dashboard.example.yaml`](examples/dashboard.example.yaml)
@@ -61,13 +63,18 @@ nur auf ihre Domain geprüft; ob es die Entity gibt, zeigt sich auf dem Tablet (
 
 | Abschnitt | Inhalt |
 |---|---|
-| `header` | Wetter, Hausmodi (Helfer `input_boolean`), Personen, Alarmanlage (nur Anzeige) |
+| `header` | Wetter, Hausmodus (`system_mode`: ein `input_select` mit seinen Optionen), Schalter daneben (`modes`, z. B. „Kind schläft“), Personen, Alarmanlage (nur Anzeige) |
 | `house` | Gruppe aller Lichter, Gruppe aller Rollläden, bis zu vier Lichtgruppen |
-| `rooms` | je Raum: Gruppenlicht, Anwesenheit, Temperatur, Feuchte, Einzellichter, Steckdosen, Szenen, Rollläden, Lautsprecher, Sensoren |
-| `tiles` | Reihenfolge der höchstens 12 Kacheln (`all_lights`, `covers` oder eine Raum-ID) |
+| `rooms` | je Raum: Gruppenlicht, Licht-Automatik (`auto_light`), Thermostat (`climate`), Anwesenheit, Temperatur, Feuchte, Einzellichter, Steckdosen, Szenen, Rollläden, Lautsprecher, Sensoren |
+| `tiles` | Reihenfolge der höchstens 12 Kacheln (Raum-ID, `all_lights`, `covers` oder `quick`) |
 | `strip` | Kalender mit Müll (angezeigt in der Seitenspalte), Strom, Geräte, Saugroboter |
 | `tasks` | `todo`-Listen |
-| `night` | Helfer und/oder Zeitfenster, Helligkeit, Weckdauer, bis zu drei Werte |
+| `night` | Hausmodus-Optionen (`system_modes`), Helfer und/oder Zeitfenster, Helligkeit, Weckdauer, bis zu drei Werte |
+| `safety` | Rauchmelder mit ihren Problem-Sensoren (Batterie, Störung, Lebensdauer, online), Fenster- und Türkontakte |
+| `media` | Player für das Popup „Medien“ |
+| `admin` | Server und Anwendungen (Online-Prüfung per HTTP, Temperatur), Wertegruppen (NAS, Strom), Jarvis-Pipeline aus Vikunja |
+| `guests` | QR-Codes aus `image`-Entities (WLAN, PairDrop) und ein Satz für Gäste |
+| `away` | Schritte des Knopfs „Alle weg“ und ob vorher offene Fenster genannt werden |
 
 Zwei Schalter je Raum regeln, was ein Tablet darf:
 
@@ -89,25 +96,81 @@ curl -X PUT "$LYNDRIX/api/plugins/lyndrix.plugin.wall_dashboard/tablets/tablet-w
 
 ## Bedienung
 
-- **Kachel:** Das runde Symbol schaltet das Licht des Raums, die übrige Fläche öffnet den Raum.
-- **Raum-Popup:** Lichtpanel, Einzellichter, Steckdosen, Szenen, Lautsprecher, Sensorwerte, Rollläden je Fenster.
+- **Kopfzeile:** Der Hausmodus zeigt die aktive Option mit Namen, die anderen als Symbol; ein Tipp wählt sie im
+  `input_select`. Ein Modus, den das Tablet nicht anbietet (etwa „Wartung“), erscheint trotzdem. Daneben stehen
+  Schalter wie „Kind schläft“ (Name sichtbar, solange er an ist). Die Personen-Kreise (grün = zu Hause) und das
+  Schild öffnen „Zuhause“: wer wo ist und seit wann, Alarmanlage, Rauchmelder, Fenster und Türen. Das Schild wird
+  gelb, wenn ein Rauchmelder ein Problem meldet, und rot bei Rauch oder Alarm. Das Server-Symbol öffnet den
+  Admin-Bereich. Offene Fenster/Türen und der neueste Hinweis erscheinen als Chips.
+- **Kachel:** Das runde Symbol schaltet das Licht des Raums, die übrige Fläche öffnet den Raum. „Dauerlicht“ im
+  Fuß heißt: Die Licht-Automatik des Raums ist aus. Auf „Alle Lichter“ zeigt eine kleine Flamme die Rauchmelder:
+  grün, gelb (Problem) oder rot (Rauch).
+- **Raum-Popup:** Lichtpanel, Einzellichter, Steckdosen, Thermostat, Lautsprecher, Sensorwerte, Rollläden je
+  Fenster. Oben „Automatik“ / „Dauerlicht“: Dauerlicht schaltet erst den `auto_light`-Helfer aus und dann das
+  Licht an, so geht es nicht mehr von selbst aus. Automatik schaltet den Helfer wieder an.
+- **Rollläden:** Die Kachel fährt alle Rollläden; ein Tipp auf die Fläche öffnet alle einzeln.
+- **Schnellzugriff** (Kachel `quick`): Szenen (nach Raum, die Szene des aktuellen Hausmodus ist markiert),
+  Medien (Wiedergabe, Lautstärke, Ein/Aus je Player), Gäste (QR-Codes) und „Alle weg“ (fragt nach, nennt offene
+  Fenster und Türen, dann laufen die Schritte aus `away` im Core).
+- **Rauchalarm:** Meldet ein Rauchmelder Rauch, wird der ganze Bildschirm rot, auch über der Nachtansicht, mit
+  dem Raum. „Gesehen“ blendet ihn aus, bis ein Melder erneut auslöst.
+- **Admin:** Server und Anwendungen mit online/nicht erreichbar (alle 20 s geprüft) und CPU-Temperatur, die
+  Wertegruppen und die Jarvis-Pipeline: offene Aufgaben aus den Jarvis-Buckets mit Status „offen“, „in Arbeit“,
+  „wartet auf Rückmeldung“ (Label `jarvis:wartet`) oder „zur Abnahme“. Die Spalte fehlt, wenn nichts ansteht.
 - **Lichtpanel:** steuert die Lichtgruppe des Raums. Helligkeit (ziehen, beim Loslassen wird geschaltet) und
   drei Weißtöne; kann die Lampe Farben, gibt es den Reiter „Farbe“ mit Farbrad und sechs Vorgaben. Das Regler-Symbol
   an einer Einzellampe holt diese Lampe ins Panel, „Alle“ führt zurück. Eine farbige Lampe färbt Regler, Rand
   und Kachel in ihrer Farbe.
 - **Kalender:** in der Seitenspalte unter den Timern, nach Tagen gruppiert (Heute, Morgen, Wochentag),
   ganztägige Termine zuerst. Ein Termin, der in zwei Kalendern steht, erscheint einmal.
-- **Hintergrund:** drei weiche Lichtfelder, die langsam wandern. Ihre Farben folgen dem Hausmodus (Modi mit den
-  IDs `day`, `evening`, `night`, `sleeping`), sonst der Uhrzeit. Bei „Bewegung reduzieren“ stehen sie still.
+- **Hintergrund:** drei weiche Lichtfelder, die langsam wandern. Ihre Farben folgen dem Hausmodus (beim
+  `input_select` über das Symbol der Option, sonst Modi mit den IDs `day`, `evening`, `night`, `sleeping`),
+  ohne Hausmodus der Uhrzeit. Bei „Bewegung reduzieren“ stehen sie still.
 - **Anzeige folgt Home Assistant:** Eine Kachel wechselt erst, wenn Home Assistant den neuen Zustand meldet.
   Bis dahin ist sie abgedunkelt. Schlägt das Schalten fehl, sagt eine Meldung, dass nichts geschaltet wurde.
 - **Verbindung weg:** Eine Zeile in der Kopfzeile nennt, welche Verbindung fehlt (Lyndrix oder Home Assistant);
   die Werte werden abgedunkelt und bleiben stehen.
-- **Timer:** vier Vorgaben (5, 10, 15, 30 Minuten). Timer liegen in der Datenbank und laufen auf allen
+- **Timer:** vier Vorgaben (5, 10, 15, 30 Minuten) und „+“ für eine eigene Dauer (1 Minute bis 24 Stunden). Timer liegen in der Datenbank und laufen auf allen
   Tablets synchron; die Restzeit rechnet das Tablet mit der Serverzeit, eine falsch gehende Tablet-Uhr stört nicht.
-- **Nachtmodus:** schwarz mit Bernstein, große Uhr, bis zu drei Werte. Aktiv, solange der Helfer
-  `night.mode_entity` an ist oder die Uhrzeit im Fenster `night.start`–`night.end` liegt. Tippen weckt das
+- **Nachtmodus:** schwarz mit Bernstein, große Uhr, bis zu drei Werte. Aktiv, solange der Hausmodus eine der
+  Optionen in `night.system_modes` ist, der Helfer `night.mode_entity` an ist oder die Uhrzeit im Fenster
+  `night.start`–`night.end` liegt. Tippen weckt das
   Dashboard für `night.wake_seconds`. Die Uhr wandert jede Minute um wenige Pixel (Einbrennschutz).
+
+## Hinweise per Webhook
+
+Automationen und andere Dienste können auf allen Tablets einen Hinweis-Chip öffnen („Waschmaschine fertig“).
+Dafür `notify_token` in den Einstellungen setzen und dann:
+
+```bash
+curl -X POST "$LYNDRIX/api/plugins/lyndrix.plugin.wall_dashboard/notify" \
+  -H "Authorization: Bearer $NOTIFY_TOKEN" -H "Content-Type: application/json" \
+  -d '{"text": "Waschmaschine fertig", "key": "washer", "icon": "local_laundry_service", "level": "ok", "minutes": 120}'
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `text` | 1–160 Zeichen |
+| `key` | optional; derselbe Schlüssel ersetzt den alten Chip, statt einen zweiten anzulegen |
+| `icon` | optional, ein Symbolname wie in der Konfiguration |
+| `level` | `info` (Standard), `ok`, `warn` oder `alert` |
+| `room` | optional, eine Raum-ID |
+| `minutes` | optional; danach verschwindet der Chip von selbst (höchstens 7 Tage) |
+
+`DELETE /notify/{key}` mit demselben Token nimmt den Chip wieder weg (z. B. wenn die Tür der Waschmaschine
+aufgeht). Auf dem Tablet blendet ein Tipp auf „×“ im Popup „Hinweise“ ihn für alle Tablets aus. Höchstens
+20 Chips gleichzeitig. Aus Home Assistant geht das mit einem `rest_command`:
+
+```yaml
+rest_command:
+  wall_notice:
+    url: "https://lyndrix.example/api/plugins/lyndrix.plugin.wall_dashboard/notify"
+    method: post
+    headers:
+      Authorization: !secret wall_dashboard_notify_token   # "Bearer …"
+    content_type: application/json
+    payload: '{"text": "{{ text }}", "key": "{{ key }}", "icon": "{{ icon | default("info") }}", "level": "{{ level | default("info") }}"}'
+```
 
 ## Jarvis
 
@@ -212,11 +275,13 @@ tests/                   pytest
   Schalter, Rollladen, Szene, Lautsprecher, Saugroboter), welche Parameter sie annehmen und welche Attribute
   den Core verlassen. Die Konfiguration kann das je Entity einschränken, nie erweitern. Alarmanlage, Schlösser
   und Klima werden angezeigt und nie geschaltet. Bild-URLs und Tokens aus Attributen werden nie weitergegeben.
-- **Stream:** Server-Sent Events mit den Ereignissen `snapshot`, `delta`, `status`, `timers`, `config`, `ping`.
+- **Stream:** Server-Sent Events mit den Ereignissen `snapshot`, `delta`, `status`, `timers`, `notices`, `config`,
+  `ping`. Ein Popup (Rollläden, Medien, Admin) öffnet einen eigenen Stream `?room=panel:<name>`, der seine
+  Entities nur so lange abonniert, wie es offen ist.
   Änderungen werden 150 ms gesammelt und enthalten nur geänderte Felder.
-- **Cluster:** Konfiguration, Tablets und Timer liegen in der gemeinsamen Datenbank (Tabellen
-  `wall_dashboard_config`, `wall_dashboard_tablets`, `wall_dashboard_timers`); Änderungen gehen als
-  Bus-Ereignis an die anderen Instanzen.
+- **Cluster:** Konfiguration, Tablets, Timer und Hinweise liegen in der gemeinsamen Datenbank (Tabellen
+  `wall_dashboard_config`, `wall_dashboard_tablets`, `wall_dashboard_timers`, `wall_dashboard_notices`);
+  Änderungen gehen als Bus-Ereignis an die anderen Instanzen.
 
 ### API
 
@@ -232,6 +297,11 @@ tests/                   pytest
 | `GET /timers`, `POST /timers`, `DELETE /timers/{id}` | read / write | Timer |
 | `GET /tablets`, `PUT /tablets/{id}`, `DELETE /tablets/{id}` | read / manage | Tablets |
 | `POST /jarvis/session` | write | Jarvis-Adresse und Token dieses Tablets (`?client=`, `no-store`) |
+| `POST /away` | write | die Schritte aus `away` ausführen |
+| `GET /image/{entity}` | read | Bild einer `image`-Entity aus `guests` (der Core holt es, das Tablet spricht nie mit HA) |
+| `GET /admin/status`, `GET /admin/pipeline` | read | Online-Prüfungen (Adressen bleiben im Core), Jarvis-Aufgaben aus Vikunja |
+| `GET /notices`, `DELETE /notices/{id}` | read / write | Hinweise lesen, ausblenden |
+| `POST /notify`, `DELETE /notify/{key}` | `notify_token` | Hinweis-Webhook für Automationen und Dienste |
 
 ### Performance
 
@@ -248,7 +318,7 @@ Die Zielgeräte sind zwei ältere 10-Zoll-Tablets. Daraus folgen Regeln, die bei
   der Shell über einen kleinen Ersatz für `react/jsx-runtime` (`lib/jsx-runtime.ts`), es kommt keine zweite
   React-Kopie ins Bundle.
 - Feste Bühne von 1280 × 800, die als Ganzes skaliert wird; lange Texte werden mit „…“ gekürzt, nichts bricht um.
-- **Bundle-Budget: 150 KB gzip.** Aktuell rund 39 KB. `npm run size` bricht ab, wenn das Budget überschritten ist.
+- **Bundle-Budget: 150 KB gzip.** Aktuell rund 48 KB. `npm run size` bricht ab, wenn das Budget überschritten ist.
 
 Zeit bis zur ersten Anzeige, Bildrate beim Öffnen des Popups und CPU-Last von Fully im Leerlauf sind noch am
 Gerät zu messen.

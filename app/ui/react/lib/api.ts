@@ -38,15 +38,28 @@ export interface RoomConfig {
   covers: EntityRef[]
   media?: string
   sensors: SensorRef[]
+  /** The helper the room's light automation checks; off = the light stays as set. */
+  auto_light?: string
+  climate?: string
 }
 
 export interface ModeConfig { id: string; label: string; icon: string; entity: string }
 export interface PersonConfig { label: string; name?: string | null; entity: string }
+export interface SystemModeConfig { entity: string; options: { value: string; label: string | null; icon: string }[] }
+export interface SmokeConfig { entity: string; name?: string | null; room?: string | null; problems: string[] }
+export interface CheckView { name: string; icon: string; temperature?: string }
+export interface AdminGroupConfig { title: string; icon: string; values: EntityRef[] }
 
 export interface DashboardConfig {
   etag: string
   title: string
-  header: { weather: string | null; modes: ModeConfig[]; persons: PersonConfig[]; alarm: string | null }
+  header: {
+    weather: string | null
+    system_mode: SystemModeConfig | null
+    modes: ModeConfig[]
+    persons: PersonConfig[]
+    alarm: string | null
+  }
   house: { lights: string | null; covers: string | null; light_groups: EntityRef[] }
   tiles: string[]
   rooms: Record<string, RoomConfig>
@@ -59,12 +72,18 @@ export interface DashboardConfig {
   tasks: { id: string; label: string }[]
   night: {
     mode_entity?: string
+    system_modes?: string[]
     start?: string
     end?: string
     brightness: number
     wake_seconds: number
     values: { entity: string; icon: string; label?: string }[]
   }
+  safety: { smoke: SmokeConfig[]; openings: EntityRef[] }
+  media: { players: EntityRef[] }
+  admin: { nodes: CheckView[]; apps: CheckView[]; groups: AdminGroupConfig[]; jarvis: boolean }
+  guests: { wifi?: string; pairdrop?: string; text?: string } | null
+  away: { steps: { entity: string; action: string; name: string | null }[]; check_openings: boolean } | null
   /** What the UI may offer per entity. The server checks every action again. */
   entities: Record<string, { actions: string[]; readonly: boolean; confirm: boolean }>
   tablet: { client_id: string; name: string; room: string | null } | null
@@ -84,19 +103,47 @@ export interface TimerItem {
   source: string
 }
 
+export interface NoticeItem {
+  id: number
+  key: string | null
+  text: string
+  icon: string
+  level: 'info' | 'ok' | 'warn' | 'alert'
+  room: string | null
+  created_at: number
+  expires_at: number | null
+}
+
 export interface Snapshot {
   now: number
   etag: string | null
   status: LinkStatus
   entities: Record<string, EntityState>
   timers?: TimerItem[]
+  notices?: NoticeItem[]
+}
+
+export interface CheckResult { name: string; ok: boolean; ms?: number; detail: string | null }
+export interface AdminStatus { now: number; nodes: CheckResult[]; apps: CheckResult[] }
+export type PipelineStatus = 'open' | 'work' | 'waiting' | 'review'
+export interface Pipeline {
+  configured: boolean
+  tasks: { title: string; status: PipelineStatus; project: string }[]
+  error?: string
+  errors?: string[]
 }
 
 export interface StatusView {
   ready: boolean
   configured: boolean
   config_errors: string[]
-  settings: { ha_url_set: boolean; ha_token_set: boolean; demo_mode: boolean }
+  settings: {
+    ha_url_set: boolean
+    ha_token_set: boolean
+    demo_mode: boolean
+    vikunja_set?: boolean
+    notify_token_set?: boolean
+  }
   ha: LinkStatus
 }
 
@@ -179,6 +226,26 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
 
+/** A picture from the plugin (QR codes), as an object URL the caller revokes. */
+async function apiPicture(path: string): Promise<string> {
+  const token = localStorage.getItem(TOKEN_KEY)
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`)
+    return URL.createObjectURL(await res.blob())
+  } catch (err) {
+    if (err instanceof ApiError) throw err
+    throw new ApiError(0, 'network', 'network')
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
 export const api = {
   config: (client: string | null) =>
     apiFetch<DashboardConfig>(`/config${client ? `?client=${encodeURIComponent(client)}` : ''}`),
@@ -198,4 +265,9 @@ export const api = {
   status: () => apiFetch<StatusView>('/status'),
   tasks: () => apiFetch<{ lists: TaskList[] }>('/tasks'),
   calendar: () => apiFetch<{ events: CalendarEvent[]; errors: string[] }>('/calendar'),
+  away: () => apiFetch<{ ok: boolean; steps: { entity: string; ok: boolean }[] }>('/away', { method: 'POST' }),
+  adminStatus: () => apiFetch<AdminStatus>('/admin/status'),
+  pipeline: () => apiFetch<Pipeline>('/admin/pipeline'),
+  dismissNotice: (id: number) => apiFetch<{ status: string }>(`/notices/${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
+  picture: (entity: string) => apiPicture(`/image/${encodeURIComponent(entity)}`),
 }

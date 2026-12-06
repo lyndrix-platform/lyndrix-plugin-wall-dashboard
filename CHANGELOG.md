@@ -3,6 +3,33 @@
 Alle nennenswerten Änderungen an diesem Plugin. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Version entspricht der `version` im Manifest.
 
+## [0.4.0] - 2026-12-06
+
+### Hinzugefügt
+- Hausmodus aus einem `input_select` (`header.system_mode`): Die Kopfzeile zeigt immer den echten Stand und wählt
+  per `select_option`; der Server lässt nur Optionen zu, die die Entity anbietet. Schalter wie „Kind schläft“
+  stehen daneben. Die Nachtansicht kann dem Hausmodus folgen (`night.system_modes`), der Hintergrund ebenfalls.
+- „Zuhause“-Popup hinter Personen und Schild: wer wo ist und seit wann, Alarmanlage, Rauchmelder, Fenster und
+  Türen. Offene Fenster/Türen als Chip in der Kopfzeile.
+- Rauchmelder (`safety.smoke`): Flamme auf „Alle Lichter“ in Grün, Gelb (Problem) oder Rot; bei Rauch wird der
+  ganze Bildschirm rot, auch über der Nachtansicht.
+- Licht-Automatik je Raum (`rooms.auto_light`): „Automatik“ / „Dauerlicht“ im Raum-Popup, Hinweis auf der Kachel.
+- Thermostat je Raum (`rooms.climate`, `set_temperature`).
+- Rollläden-Popup mit allen Rollläden als kleine Steuerkacheln.
+- Kachel „Schnellzugriff“ (`quick`): Szenen nach Raum, Medien (alle Player), Gäste (QR-Codes aus
+  `image`-Entities, über den Core geladen) und „Alle weg“ (Schritte laufen im Core, vorher Warnung bei offenen
+  Fenstern).
+- Admin-Bereich: Online-Prüfung von Servern und Anwendungen per HTTP (Adressen bleiben im Core), Temperaturen,
+  Wertegruppen, Jarvis-Pipeline aus Vikunja (Einstellungen `vikunja_url`, `vikunja_token`).
+- Hinweis-Chips per Webhook (`POST /notify` mit eigenem `notify_token`, Ersetzen per `key`, Ablaufzeit), auf
+  allen Tablets und Core-Instanzen gleich; Ausblenden am Tablet.
+- Timer mit eigener Dauer.
+
+### Geändert
+- Szenen stehen nicht mehr im Raum-Popup, sondern im Popup „Szenen“. `mode` einer Szene ist jetzt die Option des
+  Hausmodus (z. B. `Abend`).
+- Die Wetterbeschreibung in der Kopfzeile ist nur noch für Screenreader da (das Symbol zeigt sie).
+
 ## [0.3.0] - 2026-12-06
 
 ### Hinzugefügt

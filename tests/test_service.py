@@ -373,5 +373,11 @@ def test_status_view_reveals_no_secret(db, example_yaml):
         return service.status_view()
 
     view = asyncio.run(scenario())
-    assert view["settings"] == {"ha_url_set": True, "ha_token_set": True, "demo_mode": False}
+    assert view["settings"] == {
+        "ha_url_set": True,
+        "ha_token_set": True,
+        "demo_mode": False,
+        "vikunja_set": False,
+        "notify_token_set": False,
+    }
     assert "very-secret-token" not in str(view) and "ha.example" not in str(view)

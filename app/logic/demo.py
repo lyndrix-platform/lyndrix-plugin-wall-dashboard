@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+import re
 import time
 from collections.abc import Mapping
 from datetime import datetime, timedelta
@@ -24,14 +25,24 @@ from .ha_client import BackendError, BackendStatus, StatesCallback, StatusCallba
 TICK_SECONDS = 5.0
 
 
+# What a demo house-mode select offers; the example configuration uses these.
+DEMO_OPTIONS = ("Tag", "Abend", "Nacht", "Schlafen")
+
+
 def _seed(entity_id: str) -> int:
     return int.from_bytes(hashlib.sha256(entity_id.encode("utf-8")).digest()[:4], "big")
 
 
 def _sensor(entity_id: str, seed: int) -> dict[str, Any]:
     name = entity_id.split(".", 1)[1]
+    if re.search(r"cpu|core|package|disk|node|server|nas", name) and "temp" in name:
+        return {"s": f"{34 + seed % 260 / 10:.1f}", "a": {"unit_of_measurement": "°C", "device_class": "temperature"}}
     if "temperature" in name:
         return {"s": f"{18 + seed % 50 / 10:.1f}", "a": {"unit_of_measurement": "°C", "device_class": "temperature"}}
+    if "free" in name or "storage" in name:
+        return {"s": f"{120 + seed % 900}", "a": {"unit_of_measurement": "GB", "device_class": "data_size"}}
+    if "usage" in name or "load" in name:
+        return {"s": str(5 + seed % 80), "a": {"unit_of_measurement": "%"}}
     if "humidity" in name:
         return {"s": str(40 + seed % 25), "a": {"unit_of_measurement": "%", "device_class": "humidity"}}
     if "price" in name:
@@ -62,7 +73,8 @@ def initial_state(entity_id: str, now: float) -> dict[str, Any]:
         if on:
             state["a"].update(brightness=60 + seed % 190, color_temp_kelvin=2700, color_mode="color_temp")
     elif domain in ("switch", "input_boolean", "fan"):
-        state = {"s": "on" if on else "off", "a": {}}
+        # A light automation is on unless someone switched it off.
+        state = {"s": "on" if on or "auto" in entity_id else "off", "a": {}}
     elif domain == "cover":
         position = (seed % 5) * 25
         state = {"s": "closed" if position == 0 else "open", "a": {"current_position": position}}
@@ -70,8 +82,30 @@ def initial_state(entity_id: str, now: float) -> dict[str, Any]:
         state = _sensor(entity_id, seed)
     elif domain == "binary_sensor":
         name = entity_id.split(".", 1)[1]
-        device_class = next((c for c in ("window", "door", "motion") if c in name), "occupancy")
-        state = {"s": "on" if seed % 4 == 0 else "off", "a": {"device_class": device_class}}
+        quiet = next((c for c in ("smoke", "problem", "fault", "battery", "end_of_life") if c in name), None)
+        if "healthy" in name or "online" in name:
+            state = {"s": "on", "a": {"device_class": "connectivity"} if "online" in name else {}}
+        elif quiet:
+            # A demo house is not on fire: alarms and faults start quiet.
+            state = {"s": "off", "a": {"device_class": "smoke" if quiet == "smoke" else "problem"}}
+        else:
+            device_class = next((c for c in ("window", "door", "motion") if c in name), "occupancy")
+            state = {"s": "on" if seed % 4 == 0 else "off", "a": {"device_class": device_class}}
+    elif domain in ("input_select", "select"):
+        state = {"s": DEMO_OPTIONS[0], "a": {"options": list(DEMO_OPTIONS)}}
+    elif domain == "climate":
+        current = 18 + seed % 50 / 10
+        state = {
+            "s": "heat",
+            "a": {
+                "current_temperature": current,
+                "temperature": 21.0,
+                "hvac_action": "heating" if current < 21 else "idle",
+                "min_temp": 7,
+                "max_temp": 30,
+                "target_temp_step": 0.5,
+            },
+        }
     elif domain == "weather":
         state = {"s": "cloudy", "a": {"temperature": 3, "temperature_unit": "°C", "humidity": 81}}
     elif domain in ("person", "device_tracker"):
@@ -193,6 +227,14 @@ class DemoBackend:
                 self._change(entity_id, "playing" if playing else "paused")
             elif service == "volume_set":
                 self._change(entity_id, volume_level=data["volume_level"])
+            elif service in ("media_stop", "turn_off"):
+                self._change(entity_id, "off" if service == "turn_off" else "idle")
+            elif service == "turn_on":
+                self._change(entity_id, "idle")
+        elif domain in ("input_select", "select") and service == "select_option":
+            self._change(entity_id, str(data["option"]))
+        elif domain == "climate" and service == "set_temperature":
+            self._change(entity_id, temperature=float(data["temperature"]))
         elif domain == "vacuum":
             self._change(entity_id, {"start": "cleaning", "pause": "paused", "stop": "idle"}.get(service, "docked"))
         elif domain in ("scene", "script"):

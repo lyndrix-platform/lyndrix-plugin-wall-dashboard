@@ -96,7 +96,14 @@ def test_malformed_entity_id(rules, entity):
 
 
 def test_mode_helpers_and_house_groups_are_switchable(rules):
-    assert authorize(rules, "input_boolean.mode_evening", "turn_on").domain == "input_boolean"
+    assert authorize(rules, "input_boolean.child_sleeping", "turn_on").domain == "input_boolean"
+    call = authorize(rules, "input_select.house_mode", "select_option", {"option": "Abend"})
+    assert call.data == {"option": "Abend"}
+    # The house mode is selected, never switched like a helper.
+    with pytest.raises(ActionDenied):
+        authorize(rules, "input_select.house_mode", "turn_on")
+    with pytest.raises(ActionDenied):
+        authorize(rules, "input_select.house_mode", "select_option", {"option": 3})
     assert authorize(rules, "light.all_lights", "turn_off").service == "turn_off"
     assert authorize(rules, "cover.all_shutters", "stop_cover").service == "stop_cover"
     assert authorize(rules, "vacuum.ground_floor", "return_to_base").domain == "vacuum"

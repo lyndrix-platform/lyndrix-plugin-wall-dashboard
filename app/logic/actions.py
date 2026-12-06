@@ -45,6 +45,12 @@ class ServiceCall:
 
 
 def _coerce(name: str, param: Param, value: Any) -> Any:
+    if param.kind == "str":
+        if not isinstance(value, str) or not param.min <= len(value) <= param.max:
+            raise ActionDenied(
+                f"parameter '{name}' must be text of {param.min:g}–{param.max:g} characters", 422, "bad_parameter"
+            )
+        return value
     if isinstance(value, bool):
         raise ActionDenied(f"parameter '{name}' must be a number", 422, "bad_parameter")
     if param.kind == "rgb":

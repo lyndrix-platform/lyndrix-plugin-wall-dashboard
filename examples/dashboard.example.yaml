@@ -15,13 +15,19 @@ title: Musterhaus
 
 header:
   weather: weather.musterhaus
-  # House modes — input_boolean helpers the tablet may toggle.
+  # The house mode lives in one select helper. The header shows the current
+  # option and selects another one; `value` is the option exactly as the
+  # helper has it.
+  system_mode:
+    entity: input_select.house_mode
+    options:
+      - { value: Tag, icon: light_mode }
+      - { value: Abend, icon: wb_twilight }
+      - { value: Nacht, icon: bedtime }
+      - { value: Schlafen, icon: king_bed }
+  # Toggles next to the house mode (input_boolean helpers).
   modes:
-    - { id: day, label: Tag, icon: light_mode, entity: input_boolean.mode_day }
-    - { id: evening, label: Abend, icon: wb_twilight, entity: input_boolean.mode_evening }
-    - { id: night, label: Nacht, icon: bedtime, entity: input_boolean.mode_night }
-    - { id: sleeping, label: Schlafen, icon: king_bed, entity: input_boolean.mode_sleeping }
-    - { id: child_sleeping, label: Kind schläft, icon: crib, entity: input_boolean.mode_child_sleeping }
+    - { id: child_sleeping, label: Kind schläft, icon: crib, entity: input_boolean.child_sleeping }
   persons:
     - { label: A, name: Alex, entity: person.alex }
     - { label: S, name: Sam, entity: person.sam }
@@ -44,6 +50,10 @@ rooms:
     icon: weekend
     light: light.livingroom_all            # the tile switches this group
     presence: binary_sensor.livingroom_presence
+    # The helper the room's light automation checks. Off = the automation
+    # leaves the light alone (manual light that stays on).
+    auto_light: input_boolean.livingroom_auto_light
+    climate: climate.livingroom
     temperature: sensor.livingroom_temperature
     humidity: sensor.livingroom_humidity
     lights:
@@ -53,10 +63,12 @@ rooms:
     switches:
       - { entity: switch.livingroom_console, name: Spielkonsole, icon: sports_esports }
     scenes:
-      - { entity: scene.livingroom_day, name: Tag, icon: light_mode, mode: day }
-      - { entity: scene.livingroom_evening, name: Abend, icon: wb_twilight, mode: evening }
+    # Scenes appear in the "Szenen" popup, grouped by room. `mode` marks the
+    # scene of a house mode (a system_mode option) so it is highlighted.
+      - { entity: scene.livingroom_day, name: Tag, icon: light_mode, mode: Tag }
+      - { entity: scene.livingroom_evening, name: Abend, icon: wb_twilight, mode: Abend }
       - { entity: scene.livingroom_cinema, name: Kino, icon: movie }
-      - { entity: scene.livingroom_night, name: Nacht, icon: bedtime, mode: night }
+      - { entity: scene.livingroom_night, name: Nacht, icon: bedtime, mode: Nacht }
     covers:
       - { entity: cover.livingroom_window, name: Fenster }
       - { entity: cover.livingroom_terrace_door, name: Terrassentür }
@@ -81,6 +93,7 @@ rooms:
     icon: countertops
     light: light.kitchen_all
     presence: binary_sensor.kitchen_presence
+    auto_light: input_boolean.kitchen_auto_light
     temperature: sensor.kitchen_temperature
     lights:
       - { entity: light.kitchen_ceiling, name: Deckenlicht }
@@ -91,6 +104,7 @@ rooms:
     icon: door_front
     light: light.hallway_all
     presence: binary_sensor.hallway_motion
+    auto_light: input_boolean.hallway_auto_light
     lights:
       - { entity: light.hallway_ceiling, name: Deckenlicht }
 
@@ -148,8 +162,9 @@ rooms:
     icon: deck
     light: light.balcony_all
 
-# Order of the tiles on the home screen, at most 12. Room ids plus the two
-# built-ins "all_lights" and "covers". A tablet can have its own order
+# Order of the tiles on the home screen, at most 12. Room ids plus the
+# built-ins "all_lights", "covers" (opens every shutter) and "quick" (scenes,
+# media, guests, away). A tablet can have its own order
 # (PUT /tablets/<client id>).
 tiles:
   - all_lights
@@ -162,8 +177,8 @@ tiles:
   - bathroom
   - workshop
   - laundry
-  - balcony
   - covers
+  - quick
 
 strip:
   calendar:
@@ -189,8 +204,8 @@ tasks:
     - { id: shopping, label: Einkauf, entity: todo.shopping }
 
 night:
-  # Night screen while this helper is on …
-  mode_entity: input_boolean.mode_night
+  # Night screen while the house mode is one of these …
+  system_modes: [Schlafen]
   # … or between these local times.
   start: "22:30"
   end: "06:00"
@@ -201,3 +216,65 @@ night:
     - { entity: weather.musterhaus, icon: nights_stay }
     - { entity: sensor.next_alarm, icon: alarm, label: Wecker }
     - { entity: sensor.waste_next_collection, icon: delete }
+
+# Smoke detectors and window/door contacts. A smoke alarm covers the whole
+# screen in red; the shield in the header opens the overview.
+safety:
+  smoke:
+    - entity: binary_sensor.workshop_smoke
+      name: Rauchmelder Werkstatt
+      room: workshop
+      problems: [binary_sensor.workshop_smoke_fault, binary_sensor.workshop_smoke_battery]
+    - { entity: binary_sensor.hallway_smoke, name: Rauchmelder Flur, room: hallway }
+  openings:
+    - { entity: binary_sensor.front_door, name: Haustür }
+    - { entity: binary_sensor.livingroom_window, name: Fenster Wohnzimmer }
+
+# Players in the "Medien" popup.
+media:
+  players:
+    - { entity: media_player.livingroom_speaker, name: Wohnzimmer }
+    - { entity: media_player.kitchen_speaker, name: Küche }
+    - { entity: media_player.office_pc, name: Büro-PC }
+
+# The admin area (server icon in the header). Checks are plain HTTP requests
+# from the core: any answer below 500 counts as online. The URLs never reach
+# a tablet.
+admin:
+  nodes:
+    - { name: Node 1, url: "https://node1.example:8006", temperature: sensor.node1_cpu_temperature }
+    - { name: Node 2, url: "https://node2.example:8006", temperature: sensor.node2_cpu_temperature }
+  apps:
+    - { name: Home Assistant, url: "https://ha.example", icon: home }
+    - { name: Dateiablage, url: "https://files.example", icon: folder }
+  groups:
+    - title: NAS
+      icon: storage
+      values:
+        - { entity: sensor.nas_system_temperature, name: Temperatur }
+        - { entity: sensor.nas_pool_free, name: Frei }
+        - { entity: binary_sensor.nas_pool_healthy, name: Pool }
+    - title: Serverschrank
+      icon: bolt
+      values:
+        - { entity: sensor.server_rack_power, name: Leistung }
+        - { entity: sensor.server_rack_energy_today, name: Heute }
+  # Tasks in the Jarvis buckets of a Vikunja kanban view (ids from Vikunja).
+  # Needs the settings vikunja_url and vikunja_token.
+  jarvis:
+    projects:
+      - { name: Haus, project: 2, view: 8, open: 48, work: 55, review: 54 }
+
+# The "Gäste" popup: QR codes from image entities and a short text.
+guests:
+  wifi: image.guest_wifi_qr
+  pairdrop: image.pairdrop_qr
+  text: Das Gäste-WLAN reicht bis in den Garten.
+
+# The "Alle weg" button: these actions, in order, after a warning about open
+# windows and doors.
+away:
+  steps:
+    - { entity: light.all_lights, action: turn_off, name: Alle Lichter aus }
+    - { entity: media_player.livingroom_speaker, action: media_pause, name: Musik aus }
+  check_openings: true
