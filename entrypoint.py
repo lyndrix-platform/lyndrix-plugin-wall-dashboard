@@ -53,7 +53,7 @@ manifest = ModuleManifest(
     # statically from this file (identity check, recorded version).
     id="lyndrix.plugin.wall_dashboard",
     name="Wall Dashboard",
-    version="0.3.0",
+    version="0.4.0",
     description=(
         "Home Assistant dashboard for wall-mounted tablets: rooms, lights, shutters, "
         "timers and tasks on one screen, switched through a positive list."

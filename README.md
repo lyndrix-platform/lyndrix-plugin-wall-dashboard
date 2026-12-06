@@ -7,14 +7,14 @@ Core, und geschaltet wird nur, was in der Konfiguration steht.
 | | |
 |---|---|
 | Plugin-ID | `lyndrix.plugin.wall_dashboard` |
-| Version | 0.3.0 (Entwicklungsstand, siehe [Stand und Grenzen](#stand-und-grenzen)) |
+| Version | 0.4.0 (Entwicklungsstand, siehe [Stand und Grenzen](#stand-und-grenzen)) |
 | Seite | `/apps/lyndrix-plugin-wall_dashboard/wall` |
 | API | `/api/plugins/lyndrix.plugin.wall_dashboard/…` |
 | Core | ab 1.7.0, Platzierung `any` |
 
 ## Stand und Grenzen
 
-Version 0.3.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
+Version 0.4.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
 
 - **Im Betrieb:** Seit 0.1.0 läuft das Plugin in einem Lyndrix-Core mit mehreren Instanzen gegen ein echtes
   Home Assistant; Verbindung, Zustände und Schalten funktionieren dort.

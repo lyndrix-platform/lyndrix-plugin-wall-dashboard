@@ -3,7 +3,7 @@
 Alle nennenswerten Änderungen an diesem Plugin. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Version entspricht der `version` im Manifest.
 
-## [Unveröffentlicht]
+## [0.4.0] - 2026-12-06
 
 ### Hinzugefügt
 - Hausmodus aus einem `input_select` (`header.system_mode`): Die Kopfzeile zeigt immer den echten Stand und wählt
