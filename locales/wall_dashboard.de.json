@@ -1,0 +1,208 @@
+{
+  "title": "Wand-Dashboard",
+  "common": {
+    "loading": "Lädt …",
+    "retrying": "Server nicht erreichbar. Neuer Versuch …",
+    "close": "Schließen"
+  },
+  "state": {
+    "on": "an",
+    "off": "aus",
+    "unavailable": "nicht erreichbar"
+  },
+  "header": {
+    "modes": "Hausmodus",
+    "person_home": "{{name}} ist zu Hause",
+    "person_away": "{{name}} ist unterwegs",
+    "enter_full": "Im Vollbild zeigen",
+    "leave_full": "Vollbild verlassen"
+  },
+  "link": {
+    "server_lost": "Keine Verbindung zu Lyndrix. Wird neu aufgebaut …",
+    "ha_lost": "Home Assistant nicht erreichbar. Werte können veraltet sein.",
+    "ha_auth": "Home Assistant hat den Zugangstoken abgelehnt.",
+    "ha_setup": "Home Assistant ist noch nicht eingerichtet."
+  },
+  "alarm": {
+    "disarmed": "Alarmanlage aus",
+    "armed_home": "Alarmanlage scharf, jemand zu Hause",
+    "armed_away": "Alarmanlage scharf, niemand zu Hause",
+    "armed_night": "Alarmanlage scharf für die Nacht",
+    "arming": "Alarmanlage wird scharf geschaltet",
+    "pending": "Alarm löst gleich aus",
+    "triggered": "Alarm ausgelöst",
+    "unknown": "Alarmanlage: Zustand unbekannt"
+  },
+  "weather": {
+    "sunny": "sonnig",
+    "clear-night": "klar",
+    "partlycloudy": "wolkig",
+    "cloudy": "bedeckt",
+    "fog": "Nebel",
+    "rainy": "Regen",
+    "pouring": "Starkregen",
+    "snowy": "Schnee",
+    "snowy-rainy": "Schneeregen",
+    "hail": "Hagel",
+    "lightning": "Gewitter",
+    "lightning-rainy": "Gewitter mit Regen",
+    "windy": "windig",
+    "windy-variant": "windig",
+    "exceptional": "Unwetter"
+  },
+  "tile": {
+    "all_lights": "Alle Lichter",
+    "covers": "Rollläden",
+    "open": "{{name}} öffnen",
+    "switch_on": "Licht in {{name}} einschalten",
+    "switch_off": "Licht in {{name}} ausschalten",
+    "all_on": "Alle Lichter einschalten",
+    "all_off": "Alle Lichter ausschalten",
+    "some_on": "Licht ist an",
+    "all_dark": "alles aus",
+    "on_pct": "an · {{pct}} %",
+    "no_light": "kein Licht",
+    "presence": "Jemand ist im Raum",
+    "readonly": "nur Anzeige",
+    "confirm": "fragt nach"
+  },
+  "cover": {
+    "title": "Rollläden",
+    "open": "offen",
+    "closed": "zu",
+    "closed_pct": "{{pct}} % zu",
+    "opening": "fährt hoch",
+    "closing": "fährt runter",
+    "do_open": "{{name}} hochfahren",
+    "do_stop": "{{name}} anhalten",
+    "do_close": "{{name}} runterfahren"
+  },
+  "calendar": {
+    "title": "Kalender",
+    "today": "heute",
+    "waste": "Müll",
+    "empty": "Nichts in den nächsten {{days}} Tagen",
+    "failed": "Kalender nicht erreichbar"
+  },
+  "energy": {
+    "title": "Strom",
+    "price": "Preis {{value}} {{unit}}",
+    "month": "Monat {{value}}"
+  },
+  "device": {
+    "title": "Geräte",
+    "unavailable": "{{name}} ist nicht erreichbar"
+  },
+  "vacuum": {
+    "title": "Saugroboter",
+    "docked": "angedockt",
+    "cleaning": "saugt",
+    "returning": "fährt zurück",
+    "paused": "pausiert",
+    "idle": "wartet",
+    "error": "braucht Hilfe",
+    "start_all": "Saugen starten",
+    "dock_all": "Zur Station schicken"
+  },
+  "jarvis": {
+    "offline": "Jarvis offline",
+    "offline_hint": "Sprache ist auf diesem Tablet noch nicht eingerichtet."
+  },
+  "timers": {
+    "title": "Timer",
+    "empty": "Kein Timer läuft",
+    "start": "Timer starten",
+    "preset": "{{minutes}} min",
+    "preset_label": "{{minutes}} Minuten",
+    "done": "fertig",
+    "cancel": "Timer {{name}} abbrechen",
+    "dismiss": "Timer {{name}} ausblenden",
+    "more": "+{{count}} weitere"
+  },
+  "tasks": {
+    "title": "Aufgaben",
+    "empty": "Nichts offen",
+    "failed": "Liste nicht erreichbar",
+    "due": "bis {{date}}",
+    "more": "+{{count}} weitere"
+  },
+  "room": {
+    "presence": "Anwesenheit",
+    "readonly": "Auf diesem Tablet nur Anzeige",
+    "confirm": "Schalten fragt nach",
+    "empty": "Für diesen Raum ist noch nichts eingerichtet."
+  },
+  "light": {
+    "all": "Alle Lichter",
+    "brightness": "Helligkeit aller Lichter",
+    "kelvin": "{{kelvin}} K",
+    "warm": "Warmweiß",
+    "neutral": "Neutralweiß",
+    "cool": "Kaltweiß"
+  },
+  "media": {
+    "title": "Lautsprecher",
+    "playing": "spielt",
+    "idle": "es läuft nichts",
+    "previous": "Vorheriger Titel",
+    "next": "Nächster Titel",
+    "play": "Wiedergabe",
+    "pause": "Pause"
+  },
+  "sensor": {
+    "open": "offen",
+    "closed": "zu",
+    "motion_now": "jetzt",
+    "clear": "keine",
+    "just_now": "gerade eben",
+    "minutes_ago": "vor {{count}} min",
+    "hours_ago": "vor {{count}} h",
+    "kind": {
+      "temperature": "Temperatur",
+      "humidity": "Luftfeuchte",
+      "window": "Fenster",
+      "door": "Tür",
+      "motion": "Bewegung",
+      "value": "Wert"
+    }
+  },
+  "night": {
+    "wake": "Dashboard anzeigen",
+    "hint": "Tippen weckt den Bildschirm"
+  },
+  "confirm": {
+    "title": "In {{room}} schalten?",
+    "this_room": "diesem Raum",
+    "body": "Der Raum ist geschützt, damit niemand aus Versehen geweckt wird.",
+    "yes": "Schalten",
+    "no": "Abbrechen"
+  },
+  "errors": {
+    "readonly": "Dieser Raum wird auf dem Tablet nur angezeigt.",
+    "ha_unavailable": "Home Assistant hat nicht geantwortet. Es wurde nichts geschaltet.",
+    "network": "Keine Verbindung zum Server. Es wurde nichts geschaltet.",
+    "forbidden": "Dieses Konto darf nichts schalten.",
+    "not_configured": "Das Dashboard ist noch nicht eingerichtet.",
+    "generic": "Das hat nicht geklappt. Es wurde nichts geschaltet."
+  },
+  "forbidden": {
+    "title": "Kein Zugriff auf das Dashboard",
+    "body": "Diesem Konto fehlt die Berechtigung für das Wand-Dashboard. Ein Administrator kann die Rolle „tablet“ oder „viewer“ zuweisen."
+  },
+  "setup": {
+    "open": "Dashboard-Konfiguration bearbeiten",
+    "title": "Dashboard einrichten",
+    "intro": "Das Dashboard zeigt genau die Räume und Entities, die in seiner Konfiguration stehen.",
+    "step_settings": "In den Plugin-Einstellungen die Adresse und den Zugangstoken von Home Assistant eintragen oder den Demo-Modus einschalten.",
+    "ha_set": "Adresse und Token sind gespeichert.",
+    "ha_missing": "Noch nicht gespeichert.",
+    "ha_demo": "Der Demo-Modus ist an.",
+    "step_yaml": "Die Konfiguration unten einfügen. Eine Vorlage liegt im Repository:",
+    "yaml_label": "Dashboard-Konfiguration (YAML)",
+    "check": "Prüfen",
+    "save": "Speichern",
+    "valid": "Gültig: {{rooms}} Räume, {{tiles}} Kacheln, {{home_entities}} Entities auf der Startseite.",
+    "more_errors": "{{count}} weitere Probleme",
+    "forbidden": "Das Dashboard ist noch nicht eingerichtet. Zum Einrichten braucht das Konto die Berechtigung, die Wand-Dashboard-Konfiguration zu verwalten."
+  }
+}

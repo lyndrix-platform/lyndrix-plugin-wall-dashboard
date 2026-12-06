@@ -1,0 +1,13 @@
+-r requirements.txt
+pytest
+pytest-cov
+mypy
+ruff
+black
+types-PyYAML
+# Present in the core image; needed for a run outside the container.
+fastapi
+httpx
+pydantic>=2
+pyyaml>=6
+sqlalchemy>=2
