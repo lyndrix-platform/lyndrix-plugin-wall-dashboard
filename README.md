@@ -14,7 +14,7 @@ Core, und geschaltet wird nur, was in der Konfiguration steht.
 
 ## Stand und Grenzen
 
-Version 0.2.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
+Version 0.3.0 ist ein Entwicklungsstand. Was geprüft ist und was nicht:
 
 - **Im Betrieb:** Seit 0.1.0 läuft das Plugin in einem Lyndrix-Core mit mehreren Instanzen gegen ein echtes
   Home Assistant; Verbindung, Zustände und Schalten funktionieren dort.

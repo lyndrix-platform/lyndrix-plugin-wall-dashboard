@@ -3,7 +3,7 @@
 Alle nennenswerten Änderungen an diesem Plugin. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Version entspricht der `version` im Manifest.
 
-## [Unveröffentlicht]
+## [0.3.0] - 2026-12-06
 
 ### Hinzugefügt
 - Jarvis auf dem Tablet: Die Karte streamt das Mikrofon (16 kHz PCM16 in 20-ms-Frames über `wss://`) an den
