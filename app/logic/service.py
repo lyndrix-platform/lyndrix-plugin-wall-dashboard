@@ -20,7 +20,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC
 from typing import Any
 
@@ -29,6 +29,7 @@ from . import repository
 from .actions import ActionDenied, authorize
 from .demo import DemoBackend
 from .ha_client import BackendError, BackendStatus, HAClient
+from .jarvis import JarvisConfig
 from .state import StateStore
 from .stream import StreamHub, Subscriber
 from .tickets import TicketSigner
@@ -63,10 +64,16 @@ class Settings:
     ha_token: str = ""
     verify_tls: bool = True
     demo_mode: bool = False
+    jarvis_url: str = ""
+    jarvis_tokens: str = field(default="", repr=False)
 
     @property
     def usable(self) -> bool:
         return self.demo_mode or bool(self.ha_url and self.ha_token)
+
+    def link_key(self) -> tuple[str, str, bool, bool]:
+        """The fields the Home Assistant link depends on."""
+        return (self.ha_url, self.ha_token, self.verify_tls, self.demo_mode)
 
 
 def _as_bool(value: Any, default: bool) -> bool:
@@ -82,6 +89,7 @@ class WallDashboardService:
         self.ctx: Any = None
         self.is_ready = False  # tables exist
         self.settings = Settings()
+        self.jarvis = JarvisConfig.from_settings("", "")
         self.config: DashboardConfig | None = None
         self.config_etag: str | None = None
         self.config_errors: list[str] = []
@@ -135,6 +143,8 @@ class WallDashboardService:
             ha_token=str(values.get("ha_token") or "").strip(),
             verify_tls=_as_bool(values.get("ha_verify_tls"), True),
             demo_mode=_as_bool(values.get("demo_mode"), False),
+            jarvis_url=str(values.get("jarvis_url") or "").strip(),
+            jarvis_tokens=str(values.get("jarvis_tokens") or "").strip(),
         )
 
     async def apply_settings(self) -> None:
@@ -146,7 +156,12 @@ class WallDashboardService:
             return
         if new == self.settings:
             return
-        self.settings = new
+        old, self.settings = self.settings, new
+        self.jarvis = JarvisConfig.from_settings(new.jarvis_url, new.jarvis_tokens)
+        if self.jarvis.error:
+            log.warning(f"Wall Dashboard: Jarvis settings ignored — {self.jarvis.error}")
+        if new.link_key() == old.link_key():
+            return  # only the Jarvis values changed: the Home Assistant link stays
         log.info("Wall Dashboard: settings changed — rebuilding the Home Assistant link")
         await self._restart_backend()
 
@@ -643,6 +658,7 @@ class WallDashboardService:
                 "demo_mode": self.settings.demo_mode,
             },
             "ha": self.status.to_dict(),
+            "jarvis": self.jarvis.status(),
             "streams": len(self.hub),
             "entities_cached": len(self.store),
             "entities_configured": len(self._known),

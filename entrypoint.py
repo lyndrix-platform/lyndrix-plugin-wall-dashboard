@@ -53,7 +53,7 @@ manifest = ModuleManifest(
     # statically from this file (identity check, recorded version).
     id="lyndrix.plugin.wall_dashboard",
     name="Wall Dashboard",
-    version="0.2.0",
+    version="0.3.0",
     description=(
         "Home Assistant dashboard for wall-mounted tablets: rooms, lights, shutters, "
         "timers and tasks on one screen, switched through a positive list."
@@ -105,6 +105,24 @@ manifest = ModuleManifest(
                 "Invent states for every configured entity instead of connecting to Home Assistant. "
                 "For previews; nothing is switched."
             ),
+        },
+        {
+            "key": "jarvis_url",
+            "label": "Jarvis address",
+            "kind": "str",
+            "category": "Jarvis",
+            "description": (
+                "WebSocket address of the voice satellite. One template for all tablets, {client} becomes the "
+                "tablet id (wss://voice.example/jarvis/{client}), or per tablet: tablet-a=wss://…, tablet-b=wss://…. "
+                "Empty: the Jarvis card stays offline."
+            ),
+        },
+        {
+            "key": "jarvis_tokens",
+            "label": "Jarvis tokens",
+            "kind": "secret",
+            "category": "Jarvis",
+            "description": "One token per tablet: tablet-a=token, tablet-b=token. Stored in Vault.",
         },
     ],
     permissions={

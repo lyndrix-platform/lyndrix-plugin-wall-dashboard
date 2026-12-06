@@ -3,6 +3,18 @@
 Alle nennenswerten Änderungen an diesem Plugin. Das Format folgt
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Version entspricht der `version` im Manifest.
 
+## [0.3.0] - 2026-12-06
+
+### Hinzugefügt
+- Jarvis auf dem Tablet: Die Karte streamt das Mikrofon (16 kHz PCM16 in 20-ms-Frames über `wss://`) an den
+  Jarvis-Client des Tablets und spielt die Antworten ab. Zustand, letzter Wortwechsel (nur angezeigt) und
+  Stummschalten; Neuverbindung mit Backoff, bei abgelehntem Token oder Übernahme durch ein anderes Gerät
+  stattdessen eine Meldung mit „Neu verbinden“.
+- Einstellungen `jarvis_url` (Vorlage oder je Tablet) und `jarvis_tokens` (Secret, ein Token je Tablet) sowie
+  `POST /jarvis/session`.
+- Die Nachtansicht zeigt, ob Jarvis zuhört.
+- Vorschau: `dev/serve.py --jarvis` mit nachgebauter Jarvis-Gegenstelle.
+
 ## [0.2.0] - 2026-12-06
 
 ### Behoben

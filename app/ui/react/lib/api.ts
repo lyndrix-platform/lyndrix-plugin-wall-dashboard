@@ -109,6 +109,11 @@ export interface TaskList {
 }
 export interface CalendarEvent { summary: string; start: string; end: string | null; all_day: boolean }
 
+/** Where this tablet's Jarvis satellite listens (`POST /jarvis/session`). */
+export type JarvisSession =
+  | { configured: true; url: string; token: string; client: string; proto: number; sample_rate: number }
+  | { configured: false; reason: string }
+
 // ─── Fetch wrapper ────────────────────────────────────────────────────────────
 
 export class ApiError extends Error {
@@ -178,6 +183,8 @@ export const api = {
   config: (client: string | null) =>
     apiFetch<DashboardConfig>(`/config${client ? `?client=${encodeURIComponent(client)}` : ''}`),
   ticket: () => apiFetch<{ ticket: string; expires_in: number }>('/stream/ticket', { method: 'POST' }),
+  jarvisSession: (client: string) =>
+    apiFetch<JarvisSession>(`/jarvis/session?client=${encodeURIComponent(client)}`, { method: 'POST' }),
   action: (entity_id: string, action: string, data: Record<string, unknown> = {}, confirmed = false) =>
     apiFetch<{ ok: boolean }>('/action', post({ entity_id, action, data, confirmed })),
   createTimer: (label: string, seconds: number, client_id: string | null, room: string | null) =>

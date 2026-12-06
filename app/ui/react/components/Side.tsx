@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { errorKey, showToast } from '../lib/actions'
 import { countdownText } from '../lib/format'
 import { Icon } from '../lib/icons'
+import { reconnectJarvis, setJarvisMuted, useJarvis } from '../lib/jarvis'
 import { usePolled } from '../lib/polling'
 import { serverNow, setTimers, useTicking, useTimers } from '../lib/store'
 
@@ -17,19 +18,73 @@ const MAX_TASKS_SHOWN = 6
 // its own after that, without waiting for the next timer event.
 const DONE_VISIBLE_MS = 10 * 60 * 1000
 
-// Voice comes with a later phase (README, "Jarvis"). Until then the card says
-// so plainly instead of pretending to listen.
+// The last exchange stays readable for a while, then the card goes quiet again.
+const TURN_VISIBLE_MS = 10 * 60 * 1000
+// Errors the client does not retry on its own get a button.
+const MANUAL = new Set(['superseded', 'proto', 'mic_denied', 'mic_failed', 'auth'])
+const LIVE: Record<string, string> = {
+  idle: 'mic', listening: 'mic', followup: 'mic', recording: 'mic', thinking: 'progress', speaking: 'speaker', muted: 'mic_off',
+}
+
 function JarvisCard() {
   const { t } = useTranslation('wall_dashboard')
-  return (
-    <div className="wd-card wd-jv wd-jv--off">
-      <div className="wd-jvtop">
-        <div className="wd-orb"><Icon name="mic_off" size={22} /></div>
-        <div>
-          <b>{t('jarvis.offline')}</b>
-          <span>{t('jarvis.offline_hint')}</span>
+  const view = useJarvis()
+  const turnFresh = useTicking(() => !!view.turn && Date.now() - view.turn.at < TURN_VISIBLE_MS)
+  const online = view.phase in LIVE
+  // The server rests in `listening` (waiting for the wake word); right after an
+  // answer it keeps listening for a follow-up without one.
+  const phase = view.muted && online ? 'muted' : view.followup && view.phase === 'listening' ? 'followup' : view.phase
+
+  if (!online) {
+    const error = view.phase === 'error'
+    const title = error
+      ? t('jarvis.error')
+      : view.phase === 'connecting' && !view.reason ? t('jarvis.state.connecting') : t('jarvis.offline')
+    const hint = view.detail
+      ?? (view.reason ? t(`jarvis.reason.${view.reason}`, { defaultValue: t('jarvis.offline_hint') }) : t('jarvis.offline_hint'))
+    return (
+      <div className={`wd-card wd-jv wd-jv--off${error ? ' wd-jv--err' : ''}`}>
+        <div className="wd-jvtop">
+          <div className="wd-orb"><Icon name={error ? 'error' : 'mic_off'} size={22} /></div>
+          <div className="wd-grow">
+            <b>{title}</b>
+            <span className="wd-live">{hint}</span>
+          </div>
+          {error && view.reason && MANUAL.has(view.reason) && (
+            <button type="button" className="wd-segbtn wd-press" onClick={reconnectJarvis}>{t('jarvis.reconnect')}</button>
+          )}
         </div>
       </div>
+    )
+  }
+
+  return (
+    <div className={`wd-card wd-jv wd-jv--${phase}`}>
+      <div className="wd-jvtop">
+        <div className={`wd-orb wd-orb--${phase}`}>
+          <Icon name={LIVE[phase]} size={22} className={phase === 'thinking' ? 'wd-spin' : undefined} />
+        </div>
+        <div className="wd-grow">
+          <b>{t('jarvis.title')}</b>
+          <span className="wd-live" role="status">{t(`jarvis.state.${phase}`)}</span>
+        </div>
+        <button
+          type="button"
+          className={`wd-iconbtn wd-press${view.muted ? ' wd-iconbtn--warn' : ''}`}
+          aria-pressed={view.muted}
+          aria-label={t(view.muted ? 'jarvis.unmute' : 'jarvis.mute')}
+          onClick={() => setJarvisMuted(!view.muted)}
+        >
+          <Icon name={view.muted ? 'mic_off' : 'mic'} size={20} />
+        </button>
+      </div>
+      {view.needsTap && <div className="wd-jvnote">{t('jarvis.tap_audio')}</div>}
+      {turnFresh && view.turn && (
+        <div className="wd-jvturn">
+          {view.turn.question && <q className="wd-jvq wd-clip">{view.turn.question}</q>}
+          {view.turn.answer && <p className="wd-jva">{view.turn.answer}</p>}
+        </div>
+      )}
     </div>
   )
 }

@@ -36,6 +36,7 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.api.router import PERM_MANAGE, PERM_READ, PERM_WRITE, build_plugin_router  # noqa: E402
 from app.logic.service import CONFIG_CHANGED_TOPIC, TIMERS_CHANGED_TOPIC, WallDashboardService  # noqa: E402
 from app.model import database  # noqa: E402
+from dev.fake_jarvis import PREVIEW_TOKENS, FakeJarvis  # noqa: E402
 
 PLUGIN_ID = "lyndrix.plugin.wall_dashboard"
 BUNDLE = REPO_ROOT / "app" / "ui" / "static" / "ui_bundle.js"
@@ -57,8 +58,9 @@ class PreviewCtx:
 
     log = logging.getLogger("wall_dashboard.preview")
 
-    def __init__(self, service: WallDashboardService) -> None:
+    def __init__(self, service: WallDashboardService, settings: dict | None = None) -> None:
         self._service = service
+        self._settings = {"demo_mode": True, **(settings or {})}
         self._tasks: set[asyncio.Task[None]] = set()
 
     def emit(self, topic: str, payload: dict, cluster: bool = False) -> None:
@@ -72,16 +74,23 @@ class PreviewCtx:
             self._service.announce_config()
 
     def get_all_settings(self) -> dict:
-        return {"demo_mode": True}
+        return dict(self._settings)
 
 
-def build_app(*, configured: bool, role: str) -> FastAPI:
+def build_app(*, configured: bool, role: str, jarvis: FakeJarvis | None = None, port: int = 8765) -> FastAPI:
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     event.listen(engine, "connect", lambda conn, _rec: conn.execute("PRAGMA foreign_keys=ON"))
     database.db_instance = SimpleNamespace(engine=engine, SessionLocal=sessionmaker(bind=engine), is_connected=True)
 
     service = WallDashboardService()
-    service.set_context(PreviewCtx(service))
+    settings = {}
+    if jarvis is not None:
+        # Plain ws:// is accepted for a loopback host only (app/logic/jarvis.py).
+        settings = {
+            "jarvis_url": f"ws://127.0.0.1:{port}/jarvis/{{client}}",
+            "jarvis_tokens": ", ".join(f"{c}={t}" for c, t in PREVIEW_TOKENS.items()),
+        }
+    service.set_context(PreviewCtx(service, settings))
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -100,6 +109,8 @@ def build_app(*, configured: bool, role: str) -> FastAPI:
     }[role]
     app.state.identity = FakeIdentity("preview", permissions)
     app.include_router(build_plugin_router(service), prefix=f"/api/plugins/{PLUGIN_ID}")
+    if jarvis is not None:
+        app.include_router(jarvis.router())
 
     @app.get("/", response_class=HTMLResponse)
     async def page() -> str:
@@ -133,9 +144,12 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--empty", action="store_true", help="start without a stored configuration (setup screen)")
     parser.add_argument("--role", choices=("admin", "tablet", "viewer"), default="admin")
+    parser.add_argument("--jarvis", action="store_true", help="simulate a Jarvis satellite (dev/fake_jarvis.py)")
+    parser.add_argument("--jarvis-ping", type=float, default=15.0, help="seconds between the simulator's pings")
     args = parser.parse_args()
+    jarvis = FakeJarvis(args.jarvis_ping) if args.jarvis else None
     # Loopback only: the preview has no login.
-    app = build_app(configured=not args.empty, role=args.role)
+    app = build_app(configured=not args.empty, role=args.role, jarvis=jarvis, port=args.port)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
 

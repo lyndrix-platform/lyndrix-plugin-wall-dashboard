@@ -716,6 +716,104 @@
   background: var(--wd-faint);
   border: 1px solid var(--wd-soft);
 }
+.wd-jvtop .wd-grow {
+  flex: 1;
+  min-width: 0;
+}
+/* The orb tells the state at a glance from across the room. Only transform
+   and opacity move, on a pseudo-element, so the low-end tablets composite it
+   without repainting the card. */
+.wd-orb {
+  position: relative;
+  transition: color 0.3s, background-color 0.3s, border-color 0.3s;
+}
+.wd-orb::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 2px solid var(--wd-acc);
+  opacity: 0;
+  pointer-events: none;
+}
+.wd-orb--idle,
+.wd-orb--listening {
+  color: var(--wd-acc);
+  border-color: color-mix(in srgb, var(--wd-acc) 45%, transparent);
+  background: color-mix(in srgb, var(--wd-acc) 10%, transparent);
+}
+.wd-orb--followup {
+  color: var(--wd-acc);
+  border-color: var(--wd-acc);
+  background: color-mix(in srgb, var(--wd-acc) 22%, transparent);
+}
+.wd-orb--recording,
+.wd-orb--speaking {
+  color: var(--wd-on-acc);
+  border-color: var(--wd-acc);
+  background: var(--wd-acc);
+}
+.wd-orb--recording::after,
+.wd-orb--speaking::after {
+  animation: wd-orb-ring 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+.wd-orb--speaking::after {
+  animation-duration: 1.1s;
+}
+.wd-orb--thinking {
+  color: var(--wd-acc);
+  border-color: var(--wd-acc);
+  background: color-mix(in srgb, var(--wd-acc) 16%, transparent);
+}
+.wd-orb--muted {
+  color: var(--wd-warn);
+  border-color: color-mix(in srgb, var(--wd-warn) 45%, transparent);
+  background: color-mix(in srgb, var(--wd-warn) 10%, transparent);
+}
+@keyframes wd-orb-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+.wd-jv--err .wd-orb {
+  color: var(--wd-warn);
+  border-color: color-mix(in srgb, var(--wd-warn) 45%, transparent);
+}
+.wd-jv--muted {
+  border-color: var(--wd-soft);
+  background: var(--wd-glass);
+}
+.wd-jvnote {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--wd-warn);
+}
+.wd-jvturn {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--wd-soft);
+  display: grid;
+  gap: 4px;
+}
+.wd-jvq {
+  font-size: 13px;
+  color: var(--wd-muted);
+  display: block;
+}
+.wd-jva {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
 .wd-jvtop b {
   font-size: 18px;
   font-weight: 600;
@@ -1478,6 +1576,9 @@
   border-radius: 50%;
   border: 2px solid var(--wd-night);
 }
+.wd-night__dot--on {
+  background: var(--wd-night);
+}
 
 /* ── Compact (a phone, or a narrow pane in the shell): stack and scroll ─── */
 .wd-root.wd-root--compact {
@@ -1586,7 +1687,8 @@
     transition-duration: 0.01ms !important;
   }
   /* An endless alternating drift at 0.01 ms would flicker: hold it still. */
-  .wd-aura i {
+  .wd-aura i,
+  .wd-orb::after {
     animation: none !important;
   }
 }
