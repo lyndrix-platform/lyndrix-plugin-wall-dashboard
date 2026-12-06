@@ -40,7 +40,7 @@ class KeyedStore<T> {
   }
 }
 
-class ValueStore<T> {
+export class ValueStore<T> {
   private listeners = new Set<Listener>()
   constructor(private value: T) {}
   get = (): T => this.value

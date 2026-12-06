@@ -16,6 +16,7 @@ import { answerConfirm, setActionConfig, useUi } from './lib/actions'
 import { inTimeWindow, isOn } from './lib/format'
 import { dimScreen, onMotion, restoreScreen } from './lib/fully'
 import { Icon } from './lib/icons'
+import { startJarvis } from './lib/jarvis'
 import { Stream, useConfigVersion, useEntity, useLink, useTicking } from './lib/store'
 import css from './wall.css?inline'
 
@@ -247,6 +248,13 @@ export default function PluginApp() {
     const stream = new Stream(null, client)
     stream.start()
     return () => stream.stop()
+  }, [configured, client])
+
+  // Jarvis lives as long as the dashboard, not the card: it keeps listening
+  // behind the night view and the room popup.
+  React.useEffect(() => {
+    if (!configured) return
+    return startJarvis(client)
   }, [configured, client])
 
   // The gear is for accounts that may edit the configuration. A tablet in

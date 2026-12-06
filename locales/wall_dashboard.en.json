@@ -108,7 +108,37 @@
   },
   "jarvis": {
     "offline": "Jarvis offline",
-    "offline_hint": "Voice is not set up on this tablet yet."
+    "offline_hint": "Voice is not set up on this tablet yet.",
+    "title": "Jarvis",
+    "error": "Jarvis has a problem",
+    "reconnect": "Reconnect",
+    "mute": "Microphone off",
+    "unmute": "Microphone on",
+    "tap_audio": "Tap anywhere once so Jarvis can hear and speak.",
+    "state": {
+      "connecting": "Jarvis is connecting …",
+      "idle": "Ready – say “Jarvis”",
+      "listening": "Ready – say “Jarvis”",
+      "recording": "Listening …",
+      "thinking": "Thinking …",
+      "speaking": "Speaking",
+      "muted": "Microphone off",
+      "followup": "Still listening …"
+    },
+    "reason": {
+      "not_configured": "Voice is not set up on this tablet yet.",
+      "no_client": "This tablet has no id (?client=…).",
+      "no_url": "No Jarvis address is set for this tablet.",
+      "no_token": "No Jarvis token is stored for this tablet.",
+      "invalid_settings": "The plugin’s Jarvis settings are invalid.",
+      "network": "No connection, retrying.",
+      "auth": "Jarvis refused this tablet’s token.",
+      "superseded": "Another device with the same id took over.",
+      "proto": "Jarvis expects another protocol version.",
+      "mic_denied": "No access to the microphone.",
+      "mic_failed": "The microphone cannot be opened.",
+      "server": "Jarvis reports an error."
+    }
   },
   "timers": {
     "title": "Timers",

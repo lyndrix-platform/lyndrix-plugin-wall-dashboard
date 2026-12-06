@@ -8,7 +8,7 @@ import {
   ChevronDown, ChevronUp, Circle, CircleAlert, Clapperboard, Cloud, CloudFog, CloudLightning, CloudRain,
   CloudSnow, CloudSun, CookingPot, DoorClosed, DoorOpen, Droplets, Fan, Fence, Flower2, Footprints, Gamepad2, Grid2x2,
   Hammer,
-  House, Info, Lamp, LampCeiling, LampFloor, Laptop, Lightbulb, ListChecks, LoaderCircle, Lock, Maximize, MicOff,
+  House, Info, Lamp, LampCeiling, LampFloor, Laptop, Lightbulb, ListChecks, LoaderCircle, Lock, Maximize, Mic, MicOff,
   Minimize, Monitor, Moon, MoonStar, Pause, Play, Plug, Power, Radar, Server, Settings, Shield, ShieldAlert,
   ShieldCheck, ShowerHead, SkipBack, SkipForward, SlidersHorizontal, Sofa, Speaker, Square, Sun, Sunset, Thermometer, Timer, Trash2,
   TreePine, Tv, Utensils, Warehouse, WashingMachine, WifiOff, Wind, Wrench, X, Zap,
@@ -35,7 +35,7 @@ const ICONS: Record<string, LucideIcon> = {
   // controls
   expand_less: ChevronUp, expand_more: ChevronDown, stop: Square, close: X, play_arrow: Play, pause: Pause,
   skip_previous: SkipBack, skip_next: SkipForward, check: Check, error: CircleAlert, wifi_off: WifiOff,
-  progress: LoaderCircle, fullscreen: Maximize, fullscreen_exit: Minimize, mic_off: MicOff, settings: Settings,
+  progress: LoaderCircle, fullscreen: Maximize, fullscreen_exit: Minimize, mic: Mic, mic_off: MicOff, settings: Settings,
   verified_user: ShieldCheck, gpp_maybe: ShieldAlert, circle: Circle,
   // weather
   cloud: Cloud, partly_cloudy: CloudSun, rainy: CloudRain, snowy: CloudSnow, foggy: CloudFog,

@@ -106,6 +106,24 @@ manifest = ModuleManifest(
                 "For previews; nothing is switched."
             ),
         },
+        {
+            "key": "jarvis_url",
+            "label": "Jarvis address",
+            "kind": "str",
+            "category": "Jarvis",
+            "description": (
+                "WebSocket address of the voice satellite. One template for all tablets, {client} becomes the "
+                "tablet id (wss://voice.example/jarvis/{client}), or per tablet: tablet-a=wss://…, tablet-b=wss://…. "
+                "Empty: the Jarvis card stays offline."
+            ),
+        },
+        {
+            "key": "jarvis_tokens",
+            "label": "Jarvis tokens",
+            "kind": "secret",
+            "category": "Jarvis",
+            "description": "One token per tablet: tablet-a=token, tablet-b=token. Stored in Vault.",
+        },
     ],
     permissions={
         "subscribe": [

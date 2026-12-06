@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { DashboardConfig } from '../lib/api'
 import { dayMonthText, isUnavailable, num, weekdayText } from '../lib/format'
 import { Icon, weatherIcon } from '../lib/icons'
+import { useJarvis } from '../lib/jarvis'
 import { useEntity, useTicking } from '../lib/store'
 import { Clock } from './Header'
 
@@ -57,9 +58,21 @@ export function Night({ config, onWake }: { config: DashboardConfig; onWake: () 
         )}
       </div>
       <div className="wd-night__foot">
-        <span><i className="wd-night__dot" />{t('jarvis.offline')}</span>
+        <JarvisLine />
         <span>{t('night.hint')}</span>
       </div>
     </button>
   )
+}
+
+// Jarvis keeps listening behind the night view; the footer says whether it does.
+const LISTENING = new Set(['idle', 'listening', 'recording', 'thinking', 'speaking'])
+function JarvisLine() {
+  const { t } = useTranslation('wall_dashboard')
+  const view = useJarvis()
+  const live = LISTENING.has(view.phase) && !view.muted
+  const label = view.muted && view.phase !== 'off' && view.phase !== 'error'
+    ? t('jarvis.state.muted')
+    : live ? t(`jarvis.state.${view.followup && view.phase === 'listening' ? 'followup' : view.phase}`) : t('jarvis.offline')
+  return <span><i className={`wd-night__dot${live ? ' wd-night__dot--on' : ''}`} />{label}</span>
 }

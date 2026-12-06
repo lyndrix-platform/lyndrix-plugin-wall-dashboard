@@ -186,6 +186,25 @@ def build_plugin_router(service: WallDashboardService) -> APIRouter:
         finally:
             await service.close_stream(subscriber)
 
+    @router.post("/jarvis/session")
+    async def jarvis_session(
+        response: Response,
+        client: str | None = Query(default=None, max_length=64),
+        identity: ApiIdentity = Depends(require_permission(PERM_WRITE)),
+    ) -> dict[str, Any]:
+        """Where this tablet's Jarvis satellite listens and the token it shows
+        there. Write permission: a viewer account gets no voice token. The
+        token is in the body only — the tablet puts it into the socket's
+        first message, never into a URL."""
+        response.headers["Cache-Control"] = "no-store"
+        client_id = None
+        if client:
+            try:
+                client_id = repository.check_client_id(client)
+            except repository.Invalid:
+                client_id = None
+        return service.jarvis.session(client_id)
+
     @router.post("/stream/ticket")
     async def stream_ticket(identity: ApiIdentity = Depends(require_permission(PERM_READ))) -> dict[str, Any]:
         """A one-minute ticket for ``GET /stream?ticket=…``."""
